@@ -176,6 +176,17 @@ public interface GeyserConfig {
 
         void stunDiscovery(boolean stunDiscovery);
 
+        @Comment(\"\"\"
+            Finds this server's public IPv4 address over HTTPS when STUN discovery is disabled and no advertised
+            address is configured. Use this on hosts whose firewall blocks the UDP replies STUN needs. It does not
+            apply behind PROXY protocol relays; configure the public relay address with "advertise-addresses" instead.
+            The result is cached for six hours in the nethernet folder.
+            \"\"\")
+        @DefaultBoolean(false)
+        boolean ipDiscovery();
+
+        void ipDiscovery(boolean ipDiscovery);
+
         @Comment("Settings for built-in signaling, the HTTP signaling this server runs itself. Only used in the \"builtin\" and \"hybrid\" modes.")
         BuiltinConfig builtin();
 

@@ -26,7 +26,7 @@ package org.geysermc.geyser.api.block.custom;
  * Server-authoritative custom block mining information.
  *
  * @param progressPerTick progress added by one Java server tick, in the range {@code [0, 1]}
- * @param continuousSwing whether Geyser should forward one arm swing per Java tick while mining
+ * @param continuousSwing whether Geyser should play a local Bedrock arm-swing animation once per Java tick while mining
  */
 public record CustomBlockBreakProgress(float progressPerTick, boolean continuousSwing) {
 

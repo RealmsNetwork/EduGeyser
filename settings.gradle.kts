@@ -57,7 +57,7 @@ if (extra.has("localProtocol")) {
             // The second group is the projects' own, which upstream CloudburstMC's Protocol publishes
             // under too: without it the modded platforms nest upstream's snapshot from a repository
             for (name in listOf("common", "bedrock-codec", "bedrock-connection")) {
-                for (group in listOf("com.github.EduGeyser.education-edition-support", "org.cloudburstmc.protocol")) {
+                for (group in listOf("com.github.RealmsNetwork.education-edition-support", "com.github.EduGeyser.education-edition-support", "org.cloudburstmc.protocol")) {
                     substitute(module("$group:$name")).using(project(":$name"))
                 }
             }

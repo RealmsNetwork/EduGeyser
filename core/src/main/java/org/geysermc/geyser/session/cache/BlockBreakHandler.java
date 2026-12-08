@@ -38,6 +38,7 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerActionType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.PlayerBlockActionData;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
+import org.cloudburstmc.protocol.bedrock.packet.AnimatePacket;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.geysermc.geyser.GeyserImpl;
@@ -70,7 +71,6 @@ import org.geysermc.mcprotocollib.protocol.data.game.item.component.DataComponen
 import org.geysermc.mcprotocollib.protocol.data.game.item.component.ToolData;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundAttackPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundPlayerActionPacket;
-import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundSwingPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundUseItemOnPacket;
 
 import java.time.Duration;
@@ -406,7 +406,11 @@ public class BlockBreakHandler {
             int elapsedTicks = lastProgressSessionTick < 0 ? 0 : sessionTick - lastProgressSessionTick;
             if (elapsedTicks > 0) {
                 if (continuousSwing) {
-                    session.sendDownstreamGamePacket(new ServerboundSwingPacket(Hand.MAIN_HAND));
+                    session.activateArmAnimationTicking();
+                    AnimatePacket swing = new AnimatePacket();
+                    swing.setRuntimeEntityId(session.getPlayerEntity().geyserId());
+                    swing.setAction(AnimatePacket.Action.SWING_ARM);
+                    session.sendUpstreamPacket(swing);
                 }
                 // Progress providers and Geyser advance once per Java game tick.
                 // Capping protects against a stale handler after

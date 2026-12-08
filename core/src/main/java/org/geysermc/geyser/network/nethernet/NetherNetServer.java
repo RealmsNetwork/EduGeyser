@@ -494,7 +494,7 @@ public class NetherNetServer {
         NetherNetAddressing addressing;
         try {
             addressing = NetherNetAddressing.read(geyser.config().bedrock().signaling(), proxies.relayed(),
-                    System::getProperty, logger);
+                    System::getProperty, logger, geyser.getBootstrap().getConfigFolder().resolve("nethernet/public-ip.json"));
         } catch (IllegalArgumentException e) {
             logger.error(LOG_PREFIX + "NetherNet will not start: " + e.getMessage());
             return false;

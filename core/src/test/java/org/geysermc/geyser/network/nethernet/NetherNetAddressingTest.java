@@ -35,6 +35,7 @@ import java.io.BufferedReader;
 import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -59,7 +60,7 @@ class NetherNetAddressingTest {
     }
 
     private NetherNetAddressing read(String yaml, Map<String, String> properties) throws Exception {
-        return NetherNetAddressing.read(config(yaml), false, properties::get, logger);
+        return NetherNetAddressing.read(config(yaml), false, properties::get, logger, Path.of("build/test-nethernet/public-ip.json"));
     }
 
     @Test
@@ -93,7 +94,47 @@ class NetherNetAddressingTest {
 
     @Test
     void relaysInFrontOfTheIcePortTurnDiscoveryOff() throws Exception {
-        assertFalse(NetherNetAddressing.read(config("{}"), true, name -> null, logger).stunDiscovery());
+        assertFalse(NetherNetAddressing.read(config("{}"), true, name -> null, logger, Path.of("build/test-nethernet/public-ip.json")).stunDiscovery());
+    }
+
+    @Test
+    void ipDiscoveryIsNotUsedBehindRelays() throws Exception {
+        NetherNetAddressing addressing = NetherNetAddressing.read(
+                config("stun-discovery: false\nip-discovery: true"),
+                true, name -> null, logger, Path.of("build/test-nethernet/relay-public-ip.json"));
+
+        assertTrue(addressing.advertised().isEmpty());
+        assertFalse(addressing.stunDiscovery());
+        verify(logger).warning(contains("disabled behind PROXY protocol relays"));
+    }
+
+    @Test
+    void startupPropertyCanSelectIpDiscovery() throws Exception {
+        String previous = System.getProperty("geyserIpDiscoveryEndpoints");
+        System.setProperty("geyserIpDiscoveryEndpoints", "http://127.0.0.1:1");
+        try {
+            NetherNetAddressing addressing = NetherNetAddressing.read(config("{}"), false,
+                    Map.of("geyserDiscoveryMethod", "ip")::get, logger,
+                    Path.of("build/test-nethernet/ip-public-ip.json"));
+
+            assertTrue(addressing.advertised().isEmpty());
+            assertFalse(addressing.stunDiscovery());
+        } finally {
+            if (previous == null) {
+                System.clearProperty("geyserIpDiscoveryEndpoints");
+            } else {
+                System.setProperty("geyserIpDiscoveryEndpoints", previous);
+            }
+        }
+    }
+
+    @Test
+    void rejectsUnknownDiscoveryMethod() throws Exception {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> NetherNetAddressing.read(config("{}"), false,
+                        Map.of("geyserDiscoveryMethod", "magic")::get, logger,
+                        Path.of("build/test-nethernet/ip-public-ip.json")));
+        assertTrue(exception.getMessage().contains("expected default, ip or stun"));
     }
 
     @Test

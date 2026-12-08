@@ -13,9 +13,9 @@ guava = "33.7.2-jre"
 gson = "2.14.0"
 gson-runtime = "2.14.0"
 websocket = "1.6.0"
-protocol-connection = "e8485f50"
-protocol-common = "e8485f50"
-protocol-codec = "e8485f50"
+protocol-connection = "af398fe0"
+protocol-common = "af398fe0"
+protocol-codec = "af398fe0"
 # NetworkM releases all its modules under one version
 networkm = "2.0.0"
 webrtc-java = "1.0.1-sm.1"
@@ -164,9 +164,9 @@ viaproxy = { group = "net.raphimc", name = "ViaProxy", version.ref = "viaproxy" 
 viaversion = { group = "com.viaversion", name = "viaversion", version.ref = "viaversion" }
 websocket = { group = "org.java-websocket", name = "Java-WebSocket", version.ref = "websocket" }
 
-protocol-common = { group = "com.github.EduGeyser.education-edition-support", name = "common", version.ref = "protocol-common" }
-protocol-codec = { group = "com.github.EduGeyser.education-edition-support", name = "bedrock-codec", version.ref = "protocol-codec" }
-protocol-connection = { group = "com.github.EduGeyser.education-edition-support", name = "bedrock-connection", version.ref = "protocol-connection" }
+protocol-common = { group = "com.github.RealmsNetwork.education-edition-support", name = "common", version.ref = "protocol-common" }
+protocol-codec = { group = "com.github.RealmsNetwork.education-edition-support", name = "bedrock-codec", version.ref = "protocol-codec" }
+protocol-connection = { group = "com.github.RealmsNetwork.education-edition-support", name = "bedrock-connection", version.ref = "protocol-connection" }
 
 math = { group = "org.cloudburstmc.math", name = "immutable", version = "2.0" }
 
