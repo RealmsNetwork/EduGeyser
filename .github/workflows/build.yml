@@ -1,11 +1,11 @@
 name: Build
 
-# Builds and tests every push and pull request. When a release is requested, release.yml drafts
-# it from the jars of a successful master build. Run it by hand for a commit that has none, such
-# as one whose push only changed the files listed below, or one whose jars have expired.
+# Builds every push so automatic-release.yml can publish the exact successful build. Pull
+# requests still skip paths that cannot affect the compiled artifacts.
 on:
   push:
-    paths-ignore: &unbuilt
+  pull_request:
+    paths-ignore:
       - '.editorconfig'
       - '.gitignore'
       - '.idea/**'
@@ -19,8 +19,6 @@ on:
       - '.github/scripts/**'
       - '.github/workflows/release.yml'
       - '.github/workflows/publish-release.yml'
-  pull_request:
-    paths-ignore: *unbuilt
   workflow_dispatch:
 
 permissions:
@@ -28,7 +26,8 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
