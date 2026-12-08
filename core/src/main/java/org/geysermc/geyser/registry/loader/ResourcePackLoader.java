@@ -201,14 +201,16 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
                             + ", " + name.length() + " characters long). This will cause problems on some Bedrock platforms." +
                             " Please rename it to be shorter, or reduce the amount of folders needed to get to the file.");
                 }
-                if (name.contains("manifest.json")) {
+                if (name.endsWith("manifest.json")) {
                     try {
                         GeyserResourcePackManifest manifest = FileUtils.loadJson(zip.getInputStream(x), GeyserResourcePackManifest.class);
-                        if (manifest.header().uuid() != null) {
+                        if (manifest.header().uuid() != null && manifestReference.get() == null) {
                             manifestReference.set(manifest);
                         }
                     } catch (IOException e) {
                         e.printStackTrace();
+                    } catch (IllegalStateException e) {
+                        // Ignore malformed metadata files that happen to use a manifest-like name.
                     }
                 }
             });
