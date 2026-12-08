@@ -120,7 +120,7 @@ public record GeyserCameraAnimation(
 
         @Override
         public GeyserCameraAnimationBuilder progress(float progress, float timeSeconds, CameraEaseType easeType) {
-            return progress(new GeyserCameraProgressKeyFrame.Builder().progress(progress).timeSeconds(timeSeconds).easeType(easeType).build());
+            return progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(progress).timeSeconds(timeSeconds).easeType(easeType).build());
         }
 
         @Override
@@ -141,7 +141,7 @@ public record GeyserCameraAnimation(
 
         @Override
         public GeyserCameraAnimationBuilder rotation(float pitch, float yaw, float roll, float timeSeconds, CameraEaseType easeType) {
-            return rotation(new GeyserCameraRotationKeyFrame.Builder().rotation(pitch, yaw).roll(roll).timeSeconds(timeSeconds).easeType(easeType).build());
+            return rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().rotation(pitch, yaw).roll(roll).timeSeconds(timeSeconds).easeType(easeType).build());
         }
 
         @Override

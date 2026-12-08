@@ -102,7 +102,7 @@ class GeyserCameraDataTest {
     }
 
     private static CameraSet free() {
-        return new GeyserCameraSet.Builder(CameraPresets.FREE).position(POSITION).rotation(10, 90).build();
+        return new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).position(POSITION).rotation(10, 90).build();
     }
 
     private Entity entity(long geyserId) {
@@ -159,7 +159,7 @@ class GeyserCameraDataTest {
     void requestsWhileSpectatingAreSentWithoutEaseWhenItEnds() {
         withCamera(camera -> {
             camera.onSpectatingStarted();
-            camera.setCamera(new GeyserCameraSet.Builder(CameraPresets.FREE)
+            camera.setCamera(new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE)
                 .position(POSITION).rotation(10, 90).ease(CameraEaseType.EASE_IN_OUT_SINE, 2).fov(80, CameraEaseType.LINEAR, 1)
                 .build());
             camera.setFov(70f);
@@ -510,18 +510,18 @@ class GeyserCameraDataTest {
         withCamera(camera -> {
             Entity pig = entity(5);
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FOLLOW_ORBIT).lookAt(pig).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FOLLOW_ORBIT).lookAt(pig).build()));
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FREE).attachTo(pig).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).attachTo(pig).build()));
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FOLLOW_ORBIT).position(POSITION).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FOLLOW_ORBIT).position(POSITION).build()));
             // No preset can do both, so a set that looks at one entity and follows another never gets through
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FREE).lookAt(pig).attachTo(pig).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).lookAt(pig).attachTo(pig).build()));
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FOLLOW_ORBIT).lookAt(pig).attachTo(pig).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FOLLOW_ORBIT).lookAt(pig).attachTo(pig).build()));
             assertThrows(IllegalArgumentException.class, () -> camera.setCamera(
-                new GeyserCameraSet.Builder(CameraPresets.FREE).viewOffset(Vector2f.from(1, 0)).build()));
+                new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).viewOffset(Vector2f.from(1, 0)).build()));
             assertTrue(packets.isEmpty());
             assertNull(camera.currentPreset());
         });
@@ -561,7 +561,7 @@ class GeyserCameraDataTest {
     @Test
     void aPresetGetsItsOwnOffsetsBackAfterASetReplacedThem() {
         withCamera(camera -> {
-            camera.setCamera(new GeyserCameraSet.Builder(CameraPresets.FOLLOW_ORBIT).viewOffset(Vector2f.from(2, 0)).build());
+            camera.setCamera(new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FOLLOW_ORBIT).viewOffset(Vector2f.from(2, 0)).build());
             packets.clear();
 
             // The client keeps the offset for the preset, so the preset's own has to be sent
@@ -677,7 +677,7 @@ class GeyserCameraDataTest {
             camera.setCamera(free());
             packets.clear();
             assertThrows(IllegalArgumentException.class, () -> camera.lookAt(frame));
-            assertThrows(IllegalArgumentException.class, () -> camera.setCamera(new GeyserCameraSet.Builder(CameraPresets.FREE).lookAt(frame).build()));
+            assertThrows(IllegalArgumentException.class, () -> camera.setCamera(new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).lookAt(frame).build()));
             assertNull(camera.lookingAt());
 
             camera.setCamera(CameraPresets.FOLLOW_ORBIT);
@@ -692,7 +692,7 @@ class GeyserCameraDataTest {
     void aRejectedLookAtOffsetLeavesTheBuilderAsItWas() {
         withCamera(camera -> {
             Entity first = entity(5);
-            GeyserCameraSet.Builder builder = new GeyserCameraSet.Builder(CameraPresets.FREE).lookAt(first, Vector3f.UP);
+            GeyserCameraSet.GeyserCameraSetBuilder builder = new GeyserCameraSet.GeyserCameraSetBuilder(CameraPresets.FREE).lookAt(first, Vector3f.UP);
             assertThrows(IllegalArgumentException.class, () -> builder.lookAt(entity(6), Vector3f.from(Float.NaN, 0, 0)));
 
             CameraSet set = builder.build();

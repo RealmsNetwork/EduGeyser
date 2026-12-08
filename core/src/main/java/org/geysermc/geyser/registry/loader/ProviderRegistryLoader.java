@@ -230,10 +230,10 @@ public class ProviderRegistryLoader implements RegistryLoader<Map<Class<?>, Prov
         providers.put(CameraFade.Builder.class, args -> new GeyserCameraFade.Builder());
         providers.put(CameraPosition.Builder.class, args -> new GeyserCameraPosition.Builder());
         providers.put(CameraPreset.Builder.class, args -> new GeyserCameraPreset.GeyserCameraPresetBuilder((Identifier) args[0]));
-        providers.put(CameraSet.Builder.class, args -> new GeyserCameraSet.Builder((Identifier) args[0]));
+        providers.put(CameraSet.Builder.class, args -> new GeyserCameraSet.GeyserCameraSetBuilder((Identifier) args[0]));
         providers.put(CameraAnimation.Builder.class, args -> new GeyserCameraAnimation.GeyserCameraAnimationBuilder((CameraSplineType) args[0], (float) args[1]));
-        providers.put(CameraProgressKeyFrame.Builder.class, args -> new GeyserCameraProgressKeyFrame.Builder());
-        providers.put(CameraRotationKeyFrame.Builder.class, args -> new GeyserCameraRotationKeyFrame.Builder());
+        providers.put(CameraProgressKeyFrame.Builder.class, args -> new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder());
+        providers.put(CameraRotationKeyFrame.Builder.class, args -> new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder());
 
         // entities
         providers.put(GeyserEntityDefinition.class, args -> BedrockEntityDefinition.getVanilla((Identifier) args[0]));

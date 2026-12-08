@@ -243,7 +243,7 @@ public class GeyserCameraData implements CameraData {
         Objects.requireNonNull(movement, "movement cannot be null!");
         // Movements only work with the free preset
         NamedDefinition preset = CameraDefinitions.getByFunctionality(movement.playerPositionForAudio(), movement.renderPlayerEffects());
-        GeyserCameraSet.Builder set = new GeyserCameraSet.Builder(Identifier.of(preset.getIdentifier()))
+        GeyserCameraSet.GeyserCameraSetBuilder set = new GeyserCameraSet.GeyserCameraSetBuilder(Identifier.of(preset.getIdentifier()))
             .position(movement.position());
 
         CameraEaseType easeType = movement.easeType();
@@ -386,7 +386,7 @@ public class GeyserCameraData implements CameraData {
 
     @Override
     public void setCamera(@NonNull Identifier preset) {
-        setCamera(new GeyserCameraSet.Builder(preset).build());
+        setCamera(new GeyserCameraSet.GeyserCameraSetBuilder(preset).build());
     }
 
     @Override

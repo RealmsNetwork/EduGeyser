@@ -33,7 +33,7 @@ import java.util.Objects;
 
 public record GeyserCameraRotationKeyFrame(float pitch, float yaw, float roll, float timeSeconds, CameraEaseType easeType) implements CameraRotationKeyFrame {
 
-    public static class Builder implements CameraRotationKeyFrame.Builder {
+    public static class GeyserCameraRotationKeyFrameBuilder implements CameraRotationKeyFrame.Builder {
         private float pitch;
         private float yaw;
         private float roll;
@@ -41,7 +41,7 @@ public record GeyserCameraRotationKeyFrame(float pitch, float yaw, float roll, f
         private CameraEaseType easeType = CameraEaseType.LINEAR;
 
         @Override
-        public Builder rotation(float pitch, float yaw) {
+        public GeyserCameraRotationKeyFrameBuilder rotation(float pitch, float yaw) {
             CameraValidation.finite(Vector2f.from(pitch, yaw), "rotation");
             this.pitch = pitch;
             this.yaw = yaw;
@@ -49,7 +49,7 @@ public record GeyserCameraRotationKeyFrame(float pitch, float yaw, float roll, f
         }
 
         @Override
-        public Builder roll(float roll) {
+        public GeyserCameraRotationKeyFrameBuilder roll(float roll) {
             if (!Float.isFinite(roll)) {
                 throw new IllegalArgumentException("roll must be finite, got " + roll);
             }
@@ -58,13 +58,13 @@ public record GeyserCameraRotationKeyFrame(float pitch, float yaw, float roll, f
         }
 
         @Override
-        public Builder timeSeconds(float timeSeconds) {
+        public GeyserCameraRotationKeyFrameBuilder timeSeconds(float timeSeconds) {
             this.timeSeconds = CameraValidation.nonNegative(timeSeconds, "timeSeconds");
             return this;
         }
 
         @Override
-        public Builder easeType(CameraEaseType easeType) {
+        public GeyserCameraRotationKeyFrameBuilder easeType(CameraEaseType easeType) {
             this.easeType = Objects.requireNonNull(easeType, "easeType cannot be null!");
             return this;
         }

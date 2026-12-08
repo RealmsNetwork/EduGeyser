@@ -32,13 +32,13 @@ import java.util.Objects;
 
 public record GeyserCameraProgressKeyFrame(float progress, float timeSeconds, CameraEaseType easeType) implements CameraProgressKeyFrame {
 
-    public static class Builder implements CameraProgressKeyFrame.Builder {
+    public static class GeyserCameraProgressKeyFrameBuilder implements CameraProgressKeyFrame.Builder {
         private float progress;
         private float timeSeconds;
         private CameraEaseType easeType = CameraEaseType.LINEAR;
 
         @Override
-        public Builder progress(float progress) {
+        public GeyserCameraProgressKeyFrameBuilder progress(float progress) {
             // Above 1 the client carries the camera on past the last point, then it jumps back to the end pose. Below 0
             // it starts before the first point (1.26.60)
             this.progress = CameraValidation.range(progress, 0, 1, "progress");
@@ -46,13 +46,13 @@ public record GeyserCameraProgressKeyFrame(float progress, float timeSeconds, Ca
         }
 
         @Override
-        public Builder timeSeconds(float timeSeconds) {
+        public GeyserCameraProgressKeyFrameBuilder timeSeconds(float timeSeconds) {
             this.timeSeconds = CameraValidation.nonNegative(timeSeconds, "timeSeconds");
             return this;
         }
 
         @Override
-        public Builder easeType(CameraEaseType easeType) {
+        public GeyserCameraProgressKeyFrameBuilder easeType(CameraEaseType easeType) {
             this.easeType = Objects.requireNonNull(easeType, "easeType cannot be null!");
             return this;
         }

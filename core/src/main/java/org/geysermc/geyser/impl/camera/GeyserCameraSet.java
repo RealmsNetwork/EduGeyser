@@ -61,7 +61,7 @@ public record GeyserCameraSet(
         return position != null || rotation != null || facing != null;
     }
 
-    public static class Builder implements CameraSet.Builder {
+    public static class GeyserCameraSetBuilder implements CameraSet.Builder {
         private final Identifier preset;
         private Vector3f position;
         private Vector2f rotation;
@@ -78,44 +78,44 @@ public record GeyserCameraSet(
         private CameraEaseType fovEaseType;
         private float fovEaseSeconds;
 
-        public Builder(Identifier preset) {
+        public GeyserCameraSetBuilder(Identifier preset) {
             this.preset = Objects.requireNonNull(preset, "preset cannot be null!");
         }
 
         @Override
-        public Builder position(Vector3f position) {
+        public GeyserCameraSetBuilder position(Vector3f position) {
             this.position = CameraValidation.finite(Objects.requireNonNull(position, "position cannot be null!"), "position");
             return this;
         }
 
         @Override
-        public Builder rotation(float pitch, float yaw) {
+        public GeyserCameraSetBuilder rotation(float pitch, float yaw) {
             this.rotation = CameraValidation.rotation(Vector2f.from(pitch, yaw), "rotation");
             this.facing = null;
             return this;
         }
 
         @Override
-        public Builder facing(Vector3f position) {
+        public GeyserCameraSetBuilder facing(Vector3f position) {
             this.facing = CameraValidation.finite(Objects.requireNonNull(position, "facing cannot be null!"), "facing");
             this.rotation = null;
             return this;
         }
 
         @Override
-        public Builder viewOffset(Vector2f offset) {
+        public GeyserCameraSetBuilder viewOffset(Vector2f offset) {
             this.viewOffset = CameraValidation.finite(Objects.requireNonNull(offset, "viewOffset cannot be null!"), "viewOffset");
             return this;
         }
 
         @Override
-        public Builder entityOffset(Vector3f offset) {
+        public GeyserCameraSetBuilder entityOffset(Vector3f offset) {
             this.entityOffset = CameraValidation.finite(Objects.requireNonNull(offset, "entityOffset cannot be null!"), "entityOffset");
             return this;
         }
 
         @Override
-        public Builder ease(CameraEaseType type, float seconds) {
+        public GeyserCameraSetBuilder ease(CameraEaseType type, float seconds) {
             Objects.requireNonNull(type, "ease type cannot be null!");
             this.easeSeconds = CameraValidation.nonNegative(seconds, "ease seconds");
             this.easeType = type;
@@ -123,20 +123,20 @@ public record GeyserCameraSet(
         }
 
         @Override
-        public Builder fade(CameraFade fade) {
+        public GeyserCameraSetBuilder fade(CameraFade fade) {
             this.fade = Objects.requireNonNull(fade, "fade cannot be null!");
             return this;
         }
 
         @Override
-        public Builder lookAt(GeyserEntity entity) {
+        public GeyserCameraSetBuilder lookAt(GeyserEntity entity) {
             this.lookAt = Objects.requireNonNull(entity, "entity cannot be null!");
             this.lookAtOffset = null;
             return this;
         }
 
         @Override
-        public Builder lookAt(GeyserEntity entity, Vector3f offset) {
+        public GeyserCameraSetBuilder lookAt(GeyserEntity entity, Vector3f offset) {
             Objects.requireNonNull(entity, "entity cannot be null!");
             this.lookAtOffset = CameraValidation.finite(Objects.requireNonNull(offset, "offset cannot be null!"), "lookAt offset");
             this.lookAt = entity;
@@ -144,13 +144,13 @@ public record GeyserCameraSet(
         }
 
         @Override
-        public Builder attachTo(GeyserEntity entity) {
+        public GeyserCameraSetBuilder attachTo(GeyserEntity entity) {
             this.attachedTo = Objects.requireNonNull(entity, "entity cannot be null!");
             return this;
         }
 
         @Override
-        public Builder fov(float fov) {
+        public GeyserCameraSetBuilder fov(float fov) {
             this.fov = CameraValidation.fov(fov);
             this.fovEaseType = null;
             this.fovEaseSeconds = 0;
@@ -158,7 +158,7 @@ public record GeyserCameraSet(
         }
 
         @Override
-        public Builder fov(float fov, CameraEaseType type, float seconds) {
+        public GeyserCameraSetBuilder fov(float fov, CameraEaseType type, float seconds) {
             Objects.requireNonNull(type, "fov ease type cannot be null!");
             CameraValidation.nonNegative(seconds, "fov ease seconds");
             this.fov = CameraValidation.fov(fov);

@@ -157,10 +157,10 @@ class GeyserCameraAnimationTest {
                 .rotation(0, 90, 0, 3)
                 .build();
             GeyserCameraAnimation built = (GeyserCameraAnimation) path(CameraSplineType.LINEAR, 4, 3)
-                .progress(new GeyserCameraProgressKeyFrame.Builder().progress(0.25f).timeSeconds(1).easeType(CameraEaseType.EASE_IN_OUT_SINE).build())
-                .progress(new GeyserCameraProgressKeyFrame.Builder().progress(1).timeSeconds(3).build())
-                .rotation(new GeyserCameraRotationKeyFrame.Builder().rotation(10, 20).roll(30).easeType(CameraEaseType.EASE_OUT_BACK).build())
-                .rotation(new GeyserCameraRotationKeyFrame.Builder().rotation(0, 90).timeSeconds(3).build())
+                .progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(0.25f).timeSeconds(1).easeType(CameraEaseType.EASE_IN_OUT_SINE).build())
+                .progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(1).timeSeconds(3).build())
+                .rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().rotation(10, 20).roll(30).easeType(CameraEaseType.EASE_OUT_BACK).build())
+                .rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().rotation(0, 90).timeSeconds(3).build())
                 .build();
 
             assertEquals(shortcuts, built);
@@ -170,37 +170,37 @@ class GeyserCameraAnimationTest {
 
     @Test
     void keyFrameBuildersDefaultToTheStartAndCheckTheirValues() {
-        assertEquals(new GeyserCameraProgressKeyFrame(0, 0, CameraEaseType.LINEAR), new GeyserCameraProgressKeyFrame.Builder().build());
-        assertEquals(new GeyserCameraRotationKeyFrame(0, 0, 0, 0, CameraEaseType.LINEAR), new GeyserCameraRotationKeyFrame.Builder().build());
+        assertEquals(new GeyserCameraProgressKeyFrame(0, 0, CameraEaseType.LINEAR), new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().build());
+        assertEquals(new GeyserCameraRotationKeyFrame(0, 0, 0, 0, CameraEaseType.LINEAR), new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().build());
 
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.Builder().progress(-0.1f));
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.Builder().progress(1.1f));
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.Builder().timeSeconds(-1));
-        assertThrows(NullPointerException.class, () -> new GeyserCameraProgressKeyFrame.Builder().easeType(null));
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.Builder().rotation(Float.NaN, 0));
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.Builder().roll(Float.POSITIVE_INFINITY));
-        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.Builder().timeSeconds(Float.NaN));
-        assertThrows(NullPointerException.class, () -> new GeyserCameraRotationKeyFrame.Builder().easeType(null));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(-0.1f));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(1.1f));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().timeSeconds(-1));
+        assertThrows(NullPointerException.class, () -> new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().easeType(null));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().rotation(Float.NaN, 0));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().roll(Float.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class, () -> new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().timeSeconds(Float.NaN));
+        assertThrows(NullPointerException.class, () -> new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().easeType(null));
     }
 
     @Test
     void keyFrameBuildersAreProvidedToTheApi() {
         Map<Class<?>, ProviderSupplier> providers = new ProviderRegistryLoader().load(new IdentityHashMap<>());
-        assertInstanceOf(GeyserCameraProgressKeyFrame.Builder.class, providers.get(CameraProgressKeyFrame.Builder.class).create());
-        assertInstanceOf(GeyserCameraRotationKeyFrame.Builder.class, providers.get(CameraRotationKeyFrame.Builder.class).create());
+        assertInstanceOf(GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder.class, providers.get(CameraProgressKeyFrame.Builder.class).create());
+        assertInstanceOf(GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder.class, providers.get(CameraRotationKeyFrame.Builder.class).create());
     }
 
     @Test
     void builtKeyFramesAreCheckedAgainstTheAnimation() {
         GeyserMockContext.mockContext(() -> {
             GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = path(CameraSplineType.LINEAR, 2, 3);
-            assertThrows(IllegalArgumentException.class, () -> builder.progress(new GeyserCameraProgressKeyFrame.Builder().timeSeconds(2.5f).build()));
-            assertThrows(IllegalArgumentException.class, () -> builder.rotation(new GeyserCameraRotationKeyFrame.Builder().timeSeconds(2.5f).build()));
+            assertThrows(IllegalArgumentException.class, () -> builder.progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().timeSeconds(2.5f).build()));
+            assertThrows(IllegalArgumentException.class, () -> builder.rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().timeSeconds(2.5f).build()));
 
-            builder.progress(new GeyserCameraProgressKeyFrame.Builder().progress(0.5f).timeSeconds(1).build());
-            assertThrows(IllegalArgumentException.class, () -> builder.progress(new GeyserCameraProgressKeyFrame.Builder().timeSeconds(0.5f).build()));
-            builder.rotation(new GeyserCameraRotationKeyFrame.Builder().timeSeconds(1).build());
-            assertThrows(IllegalArgumentException.class, () -> builder.rotation(new GeyserCameraRotationKeyFrame.Builder().timeSeconds(0.5f).build()));
+            builder.progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().progress(0.5f).timeSeconds(1).build());
+            assertThrows(IllegalArgumentException.class, () -> builder.progress(new GeyserCameraProgressKeyFrame.GeyserCameraProgressKeyFrameBuilder().timeSeconds(0.5f).build()));
+            builder.rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().timeSeconds(1).build());
+            assertThrows(IllegalArgumentException.class, () -> builder.rotation(new GeyserCameraRotationKeyFrame.GeyserCameraRotationKeyFrameBuilder().timeSeconds(0.5f).build()));
 
             assertThrows(NullPointerException.class, () -> builder.progress(null));
             assertThrows(IllegalArgumentException.class, () -> builder.rotation(new CameraRotationKeyFrame() {
