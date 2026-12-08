@@ -5,7 +5,8 @@ name: Build
 # as one whose push only changed the files listed below, or one whose jars have expired.
 on:
   push:
-    paths-ignore: &unbuilt
+  pull_request:
+    paths-ignore:
       - '.editorconfig'
       - '.gitignore'
       - '.idea/**'
@@ -19,8 +20,6 @@ on:
       - '.github/scripts/**'
       - '.github/workflows/release.yml'
       - '.github/workflows/publish-release.yml'
-  pull_request:
-    paths-ignore: *unbuilt
   workflow_dispatch:
 
 permissions:
