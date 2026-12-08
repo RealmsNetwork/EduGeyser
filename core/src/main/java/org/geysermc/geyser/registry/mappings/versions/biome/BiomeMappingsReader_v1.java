@@ -71,9 +71,9 @@ public class BiomeMappingsReader_v1 implements MappingsReader<Identifier, Custom
      */
     private CustomBiomeDefinition readDefinition(Identifier javaIdentifier, JsonObject object, @Nullable UUID packUuid, String... context) throws InvalidCustomMappingsFileException {
         JsonObject geyser = readObject(object, "geyser", context);
-        GeyserCustomBiomeDefinition.Builder builder;
+        GeyserCustomBiomeDefinition.GeyserCustomBiomeDefinitionBuilder builder;
         if (geyser != null && geyser.has("bedrock_identifier")) {
-            builder = new GeyserCustomBiomeDefinition.Builder(
+            builder = new GeyserCustomBiomeDefinition.GeyserCustomBiomeDefinitionBuilder(
                 MappingsUtil.readOrThrow(geyser, "bedrock_identifier", NodeReader.GEYSER_IDENTIFIER, context));
         } else {
             builder = GeyserCustomBiomeDefinition.derivedBuilder(javaIdentifier);

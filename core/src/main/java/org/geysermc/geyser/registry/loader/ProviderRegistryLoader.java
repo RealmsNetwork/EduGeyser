@@ -229,9 +229,9 @@ public class ProviderRegistryLoader implements RegistryLoader<Map<Class<?>, Prov
         // cameras
         providers.put(CameraFade.Builder.class, args -> new GeyserCameraFade.Builder());
         providers.put(CameraPosition.Builder.class, args -> new GeyserCameraPosition.Builder());
-        providers.put(CameraPreset.Builder.class, args -> new GeyserCameraPreset.Builder((Identifier) args[0]));
+        providers.put(CameraPreset.Builder.class, args -> new GeyserCameraPreset.GeyserCameraPresetBuilder((Identifier) args[0]));
         providers.put(CameraSet.Builder.class, args -> new GeyserCameraSet.Builder((Identifier) args[0]));
-        providers.put(CameraAnimation.Builder.class, args -> new GeyserCameraAnimation.Builder((CameraSplineType) args[0], (float) args[1]));
+        providers.put(CameraAnimation.Builder.class, args -> new GeyserCameraAnimation.GeyserCameraAnimationBuilder((CameraSplineType) args[0], (float) args[1]));
         providers.put(CameraProgressKeyFrame.Builder.class, args -> new GeyserCameraProgressKeyFrame.Builder());
         providers.put(CameraRotationKeyFrame.Builder.class, args -> new GeyserCameraRotationKeyFrame.Builder());
 
@@ -248,7 +248,7 @@ public class ProviderRegistryLoader implements RegistryLoader<Map<Class<?>, Prov
         // custom biomes
         providers.put(CustomBiomeDefinition.Builder.class, args -> (boolean) args[1]
             ? GeyserCustomBiomeDefinition.derivedBuilder((Identifier) args[0])
-            : new GeyserCustomBiomeDefinition.Builder((Identifier) args[0]));
+            : new GeyserCustomBiomeDefinition.GeyserCustomBiomeDefinitionBuilder((Identifier) args[0]));
         providers.put(CustomBiomeAppearance.Builder.class, args -> new GeyserCustomBiomeAppearance.GeyserCustomBiomeAppearanceBuilder());
         providers.put(CustomBiomePrecipitation.class, args -> new GeyserCustomBiomePrecipitation((CustomBiomePrecipitation.Type) args[0], (float) args[1]));
 

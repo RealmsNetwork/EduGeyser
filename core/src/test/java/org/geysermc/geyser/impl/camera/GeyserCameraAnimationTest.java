@@ -50,8 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GeyserCameraAnimationTest {
 
-    private static GeyserCameraAnimation.Builder path(CameraSplineType type, float duration, int points) {
-        GeyserCameraAnimation.Builder builder = new GeyserCameraAnimation.Builder(type, duration);
+    private static GeyserCameraAnimation.GeyserCameraAnimationBuilder path(CameraSplineType type, float duration, int points) {
+        GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = new GeyserCameraAnimation.GeyserCameraAnimationBuilder(type, duration);
         for (int i = 0; i < points; i++) {
             builder.point(Vector3f.from(i, 64, 0));
         }
@@ -128,10 +128,10 @@ class GeyserCameraAnimationTest {
     @Test
     void invalidValuesThrowWhereTheyAreGiven() {
         GeyserMockContext.mockContext(() -> {
-            assertThrows(IllegalArgumentException.class, () -> new GeyserCameraAnimation.Builder(CameraSplineType.LINEAR, 0));
-            assertThrows(IllegalArgumentException.class, () -> new GeyserCameraAnimation.Builder(CameraSplineType.LINEAR, Float.NaN));
+            assertThrows(IllegalArgumentException.class, () -> new GeyserCameraAnimation.GeyserCameraAnimationBuilder(CameraSplineType.LINEAR, 0));
+            assertThrows(IllegalArgumentException.class, () -> new GeyserCameraAnimation.GeyserCameraAnimationBuilder(CameraSplineType.LINEAR, Float.NaN));
 
-            GeyserCameraAnimation.Builder builder = path(CameraSplineType.LINEAR, 2, 0);
+            GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = path(CameraSplineType.LINEAR, 2, 0);
             assertThrows(IllegalArgumentException.class, () -> builder.point(Vector3f.from(0, Float.POSITIVE_INFINITY, 0)));
             assertThrows(IllegalArgumentException.class, () -> builder.progress(1.5f, 1));
             assertThrows(IllegalArgumentException.class, () -> builder.progress(1, 2.5f));
@@ -193,7 +193,7 @@ class GeyserCameraAnimationTest {
     @Test
     void builtKeyFramesAreCheckedAgainstTheAnimation() {
         GeyserMockContext.mockContext(() -> {
-            GeyserCameraAnimation.Builder builder = path(CameraSplineType.LINEAR, 2, 3);
+            GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = path(CameraSplineType.LINEAR, 2, 3);
             assertThrows(IllegalArgumentException.class, () -> builder.progress(new GeyserCameraProgressKeyFrame.Builder().timeSeconds(2.5f).build()));
             assertThrows(IllegalArgumentException.class, () -> builder.rotation(new GeyserCameraRotationKeyFrame.Builder().timeSeconds(2.5f).build()));
 

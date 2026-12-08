@@ -258,7 +258,7 @@ class GeyserCameraDataTest {
     @Test
     void animationsCannotPlayWhileSpectating() {
         withCamera(camera -> {
-            GeyserCameraAnimation.Builder builder = new GeyserCameraAnimation.Builder(CameraSplineType.CATMULL_ROM, 2);
+            GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = new GeyserCameraAnimation.GeyserCameraAnimationBuilder(CameraSplineType.CATMULL_ROM, 2);
             for (int i = 0; i < 4; i++) {
                 builder.point(Vector3f.from(i, 64, 0));
             }
@@ -288,7 +288,7 @@ class GeyserCameraDataTest {
 
     @Test
     void aDimensionChangeGivesThePlayerTheirOwnControlScheme() {
-        withCamera(() -> List.of((GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "relative"))
+        withCamera(() -> List.of((GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "relative"))
             .parent(CameraPresets.FREE).controlScheme(CameraControlScheme.CAMERA_RELATIVE).build()), camera -> {
             camera.setCamera(Identifier.of("test", "relative"));
             packets.clear();
@@ -546,7 +546,7 @@ class GeyserCameraDataTest {
     @Test
     void aSecondAnimationCannotStartWhileOneIsPlaying() {
         withCamera(camera -> {
-            GeyserCameraAnimation.Builder builder = new GeyserCameraAnimation.Builder(CameraSplineType.LINEAR, 5);
+            GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = new GeyserCameraAnimation.GeyserCameraAnimationBuilder(CameraSplineType.LINEAR, 5);
             for (int i = 0; i < 3; i++) {
                 builder.point(Vector3f.from(i, 64, 0));
             }

@@ -91,7 +91,7 @@ public class CustomBiomeRegistryPopulator {
                 return;
             }
 
-            GeyserCustomBiomeDefinition.Builder builder = GeyserCustomBiomeDefinition.derivedBuilder(javaIdentifier);
+            GeyserCustomBiomeDefinition.GeyserCustomBiomeDefinitionBuilder builder = GeyserCustomBiomeDefinition.derivedBuilder(javaIdentifier);
             if (biome.appearance() != null) {
                 builder.appearance(biome.appearance());
             }

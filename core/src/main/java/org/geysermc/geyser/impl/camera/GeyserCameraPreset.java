@@ -138,7 +138,7 @@ public record GeyserCameraPreset(
         };
     }
 
-    public static class Builder implements CameraPreset.Builder {
+    public static class GeyserCameraPresetBuilder implements CameraPreset.Builder {
         private final Identifier identifier;
         private Identifier parent = CameraPresets.FREE;
         private Vector3f position;
@@ -156,7 +156,7 @@ public record GeyserCameraPreset(
         private CameraControlScheme controlScheme;
         private Vector2f startingRotation;
 
-        public Builder(Identifier identifier) {
+        public GeyserCameraPresetBuilder(Identifier identifier) {
             Objects.requireNonNull(identifier, "identifier cannot be null!");
             if (identifier.vanilla()) {
                 throw new IllegalArgumentException("Custom camera presets cannot use the minecraft namespace: " + identifier);
@@ -165,70 +165,70 @@ public record GeyserCameraPreset(
         }
 
         @Override
-        public Builder parent(Identifier parent) {
+        public GeyserCameraPresetBuilder parent(Identifier parent) {
             this.parent = Objects.requireNonNull(parent, "parent cannot be null!");
             return this;
         }
 
         @Override
-        public Builder position(Vector3f position) {
+        public GeyserCameraPresetBuilder position(Vector3f position) {
             this.position = CameraValidation.finite(Objects.requireNonNull(position, "position cannot be null!"), "position");
             return this;
         }
 
         @Override
-        public Builder rotation(float pitch, float yaw) {
+        public GeyserCameraPresetBuilder rotation(float pitch, float yaw) {
             // Checked like a set's rotation, since Geyser sends this one with every set of the preset
             this.rotation = CameraValidation.rotation(Vector2f.from(pitch, yaw), "rotation");
             return this;
         }
 
         @Override
-        public Builder viewOffset(Vector2f viewOffset) {
+        public GeyserCameraPresetBuilder viewOffset(Vector2f viewOffset) {
             this.viewOffset = CameraValidation.finite(Objects.requireNonNull(viewOffset, "viewOffset cannot be null!"), "viewOffset");
             return this;
         }
 
         @Override
-        public Builder entityOffset(Vector3f entityOffset) {
+        public GeyserCameraPresetBuilder entityOffset(Vector3f entityOffset) {
             this.entityOffset = CameraValidation.finite(Objects.requireNonNull(entityOffset, "entityOffset cannot be null!"), "entityOffset");
             return this;
         }
 
         @Override
-        public Builder radius(float radius) {
+        public GeyserCameraPresetBuilder radius(float radius) {
             // A negative radius turns the player around, then the camera sits as far behind them as the positive one (1.26.60)
             this.radius = CameraValidation.nonNegative(radius, "radius");
             return this;
         }
 
         @Override
-        public Builder audioListener(CameraAudioListener audioListener) {
+        public GeyserCameraPresetBuilder audioListener(CameraAudioListener audioListener) {
             this.audioListener = Objects.requireNonNull(audioListener, "audioListener cannot be null!");
             return this;
         }
 
         @Override
-        public Builder renderPlayerEffects(boolean renderPlayerEffects) {
+        public GeyserCameraPresetBuilder renderPlayerEffects(boolean renderPlayerEffects) {
             this.renderPlayerEffects = renderPlayerEffects;
             return this;
         }
 
         @Override
-        public Builder lookAtRotationSpeed(float speed) {
+        public GeyserCameraPresetBuilder lookAtRotationSpeed(float speed) {
             // A negative speed tracks at once, the same as zero (1.26.60)
             this.lookAtRotationSpeed = CameraValidation.nonNegative(speed, "lookAtRotationSpeed");
             return this;
         }
 
         @Override
-        public Builder snapToLookAtTarget(boolean snap) {
+        public GeyserCameraPresetBuilder snapToLookAtTarget(boolean snap) {
             this.snapToLookAtTarget = snap;
             return this;
         }
 
         @Override
-        public Builder horizontalLookAtLimit(Vector2f limit) {
+        public GeyserCameraPresetBuilder horizontalLookAtLimit(Vector2f limit) {
             CameraValidation.finite(Objects.requireNonNull(limit, "limit cannot be null!"), "horizontalLookAtLimit");
             // A negative angle shrinks the window from the other side (1.26.60)
             if (limit.getX() < 0 || limit.getY() < 0) {
@@ -239,7 +239,7 @@ public record GeyserCameraPreset(
         }
 
         @Override
-        public Builder verticalLookAtLimit(Vector2f limit) {
+        public GeyserCameraPresetBuilder verticalLookAtLimit(Vector2f limit) {
             CameraValidation.finite(Objects.requireNonNull(limit, "limit cannot be null!"), "verticalLookAtLimit");
             // A range, not two amounts as Mojang's docs say. A reversed one never looks at anything, and angles past 0
             // or 180 act like 0 and 180 (1.26.60)
@@ -251,19 +251,19 @@ public record GeyserCameraPreset(
         }
 
         @Override
-        public Builder continueLookingAt(boolean continueLookingAt) {
+        public GeyserCameraPresetBuilder continueLookingAt(boolean continueLookingAt) {
             this.continueLookingAt = continueLookingAt;
             return this;
         }
 
         @Override
-        public Builder controlScheme(CameraControlScheme controlScheme) {
+        public GeyserCameraPresetBuilder controlScheme(CameraControlScheme controlScheme) {
             this.controlScheme = Objects.requireNonNull(controlScheme, "controlScheme cannot be null!");
             return this;
         }
 
         @Override
-        public Builder startingRotation(float pitch, float yaw) {
+        public GeyserCameraPresetBuilder startingRotation(float pitch, float yaw) {
             this.startingRotation = CameraValidation.rotation(Vector2f.from(pitch, yaw), "startingRotation");
             return this;
         }

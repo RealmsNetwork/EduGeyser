@@ -48,7 +48,7 @@ class GeyserCameraPresetTest {
 
     @Test
     void valuesTheClientUsesAreAccepted() {
-        GeyserMockContext.mockContext(() -> new GeyserCameraPreset.Builder(Identifier.of("test", "preset"))
+        GeyserMockContext.mockContext(() -> new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "preset"))
             .radius(0f)
             .radius(150f)
             .horizontalLookAtLimit(Vector2f.from(200, 200))
@@ -59,7 +59,7 @@ class GeyserCameraPresetTest {
     @Test
     void valuesTheClientChangesOrIgnoresAreRejected() {
         GeyserMockContext.mockContext(() -> {
-            GeyserCameraPreset.Builder builder = new GeyserCameraPreset.Builder(Identifier.of("test", "preset"));
+            GeyserCameraPreset.GeyserCameraPresetBuilder builder = new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "preset"));
             assertThrows(IllegalArgumentException.class, () -> builder.radius(-1f));
             assertThrows(IllegalArgumentException.class, () -> builder.rotation(120, 0));
             assertThrows(IllegalArgumentException.class, () -> builder.startingRotation(120, 0));
@@ -73,10 +73,10 @@ class GeyserCameraPresetTest {
     @Test
     void registrationRejectsUnknownParentsAndTakenIdentifiers() {
         GeyserMockContext.mockContext(() -> {
-            GeyserCameraPreset orbit = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "orbit"))
+            GeyserCameraPreset orbit = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "orbit"))
                 .parent(CameraPresets.FOLLOW_ORBIT)
                 .build();
-            GeyserCameraPreset orphan = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "orphan"))
+            GeyserCameraPreset orphan = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "orphan"))
                 .parent(Identifier.of("test", "missing"))
                 .build();
 
@@ -84,7 +84,7 @@ class GeyserCameraPresetTest {
             assertThrows(CameraPresetRegisterException.class, () -> CameraPresetRegistry.create(List.of(orphan)));
             assertThrows(CameraPresetRegisterException.class, () -> CameraPresetRegistry.create(List.of(orbit, orbit)));
 
-            GeyserCameraPreset ownParent = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "loop"))
+            GeyserCameraPreset ownParent = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "loop"))
                 .parent(Identifier.of("test", "loop"))
                 .build();
             assertThrows(CameraPresetRegisterException.class, () -> CameraPresetRegistry.create(List.of(ownParent)));
@@ -94,7 +94,7 @@ class GeyserCameraPresetTest {
     @Test
     void geysersOwnPresetsCannotBeParents() {
         GeyserMockContext.mockContext(() -> {
-            GeyserCameraPreset child = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "child"))
+            GeyserCameraPreset child = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "child"))
                 .parent(Identifier.of("geyser", "free_audio"))
                 .build();
             assertThrows(CameraPresetRegisterException.class, () -> CameraPresetRegistry.create(List.of(child)));
@@ -104,12 +104,12 @@ class GeyserCameraPresetTest {
     @Test
     void aChildTakesItsParentsValuesButNotTheStartingRotation() {
         GeyserMockContext.mockContext(() -> {
-            GeyserCameraPreset parent = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "parent"))
+            GeyserCameraPreset parent = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "parent"))
                 .parent(CameraPresets.FOLLOW_ORBIT)
                 .radius(4)
                 .startingRotation(10, 20)
                 .build();
-            GeyserCameraPreset child = (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", "child"))
+            GeyserCameraPreset child = (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", "child"))
                 .parent(Identifier.of("test", "parent"))
                 .build();
 
@@ -121,11 +121,11 @@ class GeyserCameraPresetTest {
     }
 
     private static GeyserCameraPreset preset(String path, Identifier parent) {
-        return (GeyserCameraPreset) new GeyserCameraPreset.Builder(Identifier.of("test", path)).parent(parent).build();
+        return (GeyserCameraPreset) new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("test", path)).parent(parent).build();
     }
 
     private static CameraAnimation animation(Identifier preset) {
-        GeyserCameraAnimation.Builder builder = new GeyserCameraAnimation.Builder(CameraSplineType.LINEAR, 2);
+        GeyserCameraAnimation.GeyserCameraAnimationBuilder builder = new GeyserCameraAnimation.GeyserCameraAnimationBuilder(CameraSplineType.LINEAR, 2);
         for (int i = 0; i < 3; i++) {
             builder.point(Vector3f.from(i, 64, 0));
         }
@@ -145,7 +145,7 @@ class GeyserCameraPresetTest {
             assertThrows(CameraPresetRegisterException.class, () -> event.register(preset("orphan", Identifier.of("test", "missing"))));
             assertThrows(CameraPresetRegisterException.class, () -> event.register(preset("audio", Identifier.of("geyser", "free_audio"))));
             assertThrows(CameraPresetRegisterException.class, () -> event.register(
-                new GeyserCameraPreset.Builder(Identifier.of("geyser", "free_audio")).parent(CameraPresets.FREE).build()));
+                new GeyserCameraPreset.GeyserCameraPresetBuilder(Identifier.of("geyser", "free_audio")).parent(CameraPresets.FREE).build()));
             assertEquals(2, event.presets().size());
         });
     }

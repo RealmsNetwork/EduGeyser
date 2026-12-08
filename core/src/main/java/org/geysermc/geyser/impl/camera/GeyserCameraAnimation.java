@@ -85,7 +85,7 @@ public record GeyserCameraAnimation(
         return CameraEase.fromName(type.id());
     }
 
-    public static class Builder implements CameraAnimation.Builder {
+    public static class GeyserCameraAnimationBuilder implements CameraAnimation.Builder {
         private final CameraSplineType type;
         private final float durationSeconds;
         private Identifier preset = CameraPresets.FREE;
@@ -93,7 +93,7 @@ public record GeyserCameraAnimation(
         private final List<CameraProgressKeyFrame> progress = new ArrayList<>();
         private final List<CameraRotationKeyFrame> rotation = new ArrayList<>();
 
-        public Builder(CameraSplineType type, float durationSeconds) {
+        public GeyserCameraAnimationBuilder(CameraSplineType type, float durationSeconds) {
             this.type = Objects.requireNonNull(type, "type cannot be null!");
             if (!Float.isFinite(durationSeconds) || durationSeconds <= 0) {
                 throw new IllegalArgumentException("duration must be above zero, got " + durationSeconds);
@@ -102,29 +102,29 @@ public record GeyserCameraAnimation(
         }
 
         @Override
-        public Builder preset(Identifier preset) {
+        public GeyserCameraAnimationBuilder preset(Identifier preset) {
             this.preset = Objects.requireNonNull(preset, "preset cannot be null!");
             return this;
         }
 
         @Override
-        public Builder point(Vector3f point) {
+        public GeyserCameraAnimationBuilder point(Vector3f point) {
             points.add(CameraValidation.finite(Objects.requireNonNull(point, "point cannot be null!"), "point"));
             return this;
         }
 
         @Override
-        public Builder progress(float progress, float timeSeconds) {
+        public GeyserCameraAnimationBuilder progress(float progress, float timeSeconds) {
             return progress(progress, timeSeconds, CameraEaseType.LINEAR);
         }
 
         @Override
-        public Builder progress(float progress, float timeSeconds, CameraEaseType easeType) {
+        public GeyserCameraAnimationBuilder progress(float progress, float timeSeconds, CameraEaseType easeType) {
             return progress(new GeyserCameraProgressKeyFrame.Builder().progress(progress).timeSeconds(timeSeconds).easeType(easeType).build());
         }
 
         @Override
-        public Builder progress(CameraProgressKeyFrame keyFrame) {
+        public GeyserCameraAnimationBuilder progress(CameraProgressKeyFrame keyFrame) {
             Objects.requireNonNull(keyFrame, "keyFrame cannot be null!");
             if (!(keyFrame instanceof GeyserCameraProgressKeyFrame)) {
                 throw new IllegalArgumentException("Progress key frames must be created with CameraProgressKeyFrame.builder()");
@@ -135,17 +135,17 @@ public record GeyserCameraAnimation(
         }
 
         @Override
-        public Builder rotation(float pitch, float yaw, float roll, float timeSeconds) {
+        public GeyserCameraAnimationBuilder rotation(float pitch, float yaw, float roll, float timeSeconds) {
             return rotation(pitch, yaw, roll, timeSeconds, CameraEaseType.LINEAR);
         }
 
         @Override
-        public Builder rotation(float pitch, float yaw, float roll, float timeSeconds, CameraEaseType easeType) {
+        public GeyserCameraAnimationBuilder rotation(float pitch, float yaw, float roll, float timeSeconds, CameraEaseType easeType) {
             return rotation(new GeyserCameraRotationKeyFrame.Builder().rotation(pitch, yaw).roll(roll).timeSeconds(timeSeconds).easeType(easeType).build());
         }
 
         @Override
-        public Builder rotation(CameraRotationKeyFrame keyFrame) {
+        public GeyserCameraAnimationBuilder rotation(CameraRotationKeyFrame keyFrame) {
             Objects.requireNonNull(keyFrame, "keyFrame cannot be null!");
             if (!(keyFrame instanceof GeyserCameraRotationKeyFrame)) {
                 throw new IllegalArgumentException("Rotation key frames must be created with CameraRotationKeyFrame.builder()");

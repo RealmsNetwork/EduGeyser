@@ -56,7 +56,7 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
     private final @Nullable CustomBiomeAppearance appearance;
     private final @Nullable UUID packUuid;
 
-    private GeyserCustomBiomeDefinition(Builder builder) {
+    private GeyserCustomBiomeDefinition(GeyserCustomBiomeDefinitionBuilder builder) {
         this.bedrockIdentifier = builder.bedrockIdentifier;
         // Sorted so tag order doesn't change how a definition serializes
         this.tags = Collections.unmodifiableSortedSet(new TreeSet<>(builder.tags));
@@ -68,8 +68,8 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
      * Creates the builder for a Java biome that has no Bedrock identifier named for it,
      * deriving one from the Java identifier instead.
      */
-    public static Builder derivedBuilder(Identifier javaIdentifier) {
-        return new Builder(deriveBedrockIdentifier(javaIdentifier), true);
+    public static GeyserCustomBiomeDefinitionBuilder derivedBuilder(Identifier javaIdentifier) {
+        return new GeyserCustomBiomeDefinitionBuilder(deriveBedrockIdentifier(javaIdentifier), true);
     }
 
     /**
@@ -115,17 +115,17 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
         return packUuid;
     }
 
-    public static class Builder implements CustomBiomeDefinition.Builder {
+    public static class GeyserCustomBiomeDefinitionBuilder implements CustomBiomeDefinition.Builder {
         private final Identifier bedrockIdentifier;
         private final Set<String> tags = new HashSet<>();
         private @Nullable CustomBiomeAppearance appearance;
         private @Nullable UUID packUuid;
 
-        public Builder(Identifier bedrockIdentifier) {
+        public GeyserCustomBiomeDefinitionBuilder(Identifier bedrockIdentifier) {
             this(bedrockIdentifier, false);
         }
 
-        private Builder(Identifier bedrockIdentifier, boolean derived) {
+        private GeyserCustomBiomeDefinitionBuilder(Identifier bedrockIdentifier, boolean derived) {
             Objects.requireNonNull(bedrockIdentifier, "bedrockIdentifier may not be null");
             String identifier = bedrockIdentifier.toString();
             if (!BEDROCK_IDENTIFIER.matcher(identifier).matches()) {
@@ -144,7 +144,7 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
         }
 
         @Override
-        public Builder tag(String tag) {
+        public GeyserCustomBiomeDefinitionBuilder tag(String tag) {
             Objects.requireNonNull(tag, "tag may not be null");
             if (!BIOME_TAG.matcher(tag).matches()) {
                 throw new IllegalArgumentException(
@@ -159,7 +159,7 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
         }
 
         @Override
-        public Builder appearance(CustomBiomeAppearance appearance) {
+        public GeyserCustomBiomeDefinitionBuilder appearance(CustomBiomeAppearance appearance) {
             Objects.requireNonNull(appearance, "appearance may not be null");
             if (!(appearance instanceof GeyserCustomBiomeAppearance)) {
                 throw new IllegalArgumentException(
@@ -169,7 +169,7 @@ public final class GeyserCustomBiomeDefinition implements CustomBiomeDefinition 
             return this;
         }
 
-        public Builder packUuid(UUID packUuid) {
+        public GeyserCustomBiomeDefinitionBuilder packUuid(UUID packUuid) {
             this.packUuid = Objects.requireNonNull(packUuid, "packUuid may not be null");
             return this;
         }
