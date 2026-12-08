@@ -224,9 +224,11 @@ public class SessionLoadResourcePacksEventImpl extends SessionLoadResourcePacksE
             }
             GeyserResourcePack pack = holder.pack();
             ResourcePackManifest.Header header = pack.manifest().header();
+            boolean scripting = hasModule(pack, "script");
+            boolean addonPack = scripting || hasModule(pack, "data");
             entries.add(new ResourcePacksInfoPacket.Entry(
                 header.uuid(), header.version().toString(), pack.codec().size(), pack.contentKey(),
-                subpackName(pack), header.uuid().toString(), false, false, false, cdnUrl(pack))
+                subpackName(pack), header.uuid().toString(), scripting, false, addonPack, cdnUrl(pack))
             );
         }
 
@@ -249,6 +251,11 @@ public class SessionLoadResourcePacksEventImpl extends SessionLoadResourcePacksE
 
     private String subpackName(GeyserResourcePack pack) {
         return value(pack.uuid(), ResourcePackOption.Type.SUBPACK, "");
+    }
+
+    private static boolean hasModule(GeyserResourcePack pack, String type) {
+        return pack.manifest().modules().stream()
+            .anyMatch(module -> type.equalsIgnoreCase(module.type()));
     }
 
     private String cdnUrl(GeyserResourcePack pack) {

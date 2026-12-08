@@ -92,6 +92,11 @@ public class CollisionRegistryLoader extends MultiResourceRegistryLoader<String,
                 continue;
             }
 
+            if (i >= indices.length) {
+                collisions.add(null);
+                continue;
+            }
+
             BlockCollision newCollision = instantiateCollision(state, annotationMap, indices[i], collisionList);
 
             if (newCollision != null) {
