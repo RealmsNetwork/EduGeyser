@@ -113,7 +113,6 @@ import org.cloudburstmc.protocol.common.util.OptionalBoolean;
 import org.geysermc.api.util.BedrockPlatform;
 import org.geysermc.api.util.InputMode;
 import org.geysermc.api.util.UiProfile;
-import org.geysermc.cumulus.form.Form;
 import org.geysermc.cumulus.form.util.FormBuilder;
 import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.api.bedrock.camera.CameraData;
@@ -2056,22 +2055,6 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         return true;
     }
 
-    /**
-     * @deprecated since Cumulus version 1.1, and will be removed when Cumulus 2.0 releases. Please use the new forms instead.
-     */
-    @Deprecated
-    public void sendForm(org.geysermc.cumulus.Form<?> form) {
-        sendForm(form.newForm());
-    }
-
-    /**
-     * @deprecated since Cumulus version 1.1, and will be removed when Cumulus 2.0 releases. Please use the new forms instead.
-     */
-    @Deprecated
-    public void sendForm(org.geysermc.cumulus.util.FormBuilder<?, ?> formBuilder) {
-        sendForm(formBuilder.build());
-    }
-
     private void startGame() {
         this.upstream.getCodecHelper().setItemDefinitions(this.itemMappings);
         this.upstream.getCodecHelper().setBlockDefinitions(this.blockMappings);
@@ -2429,6 +2412,10 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         // This allows mobile players access to a GUI for doing commands. The commands there do not change above OPERATOR
         // and all commands there are accessible with OP permission level 2
         CommandPermission commandPermission = opPermissionLevel >= 2 ? CommandPermission.GAME_DIRECTORS : CommandPermission.ANY;
+        // GAME_DIRECTORS opens NPC dialogues in edit mode instead of allowing button interaction.
+        if (getFormCache().hasNpcFormOpen()) {
+            commandPermission = CommandPermission.ANY;
+        }
         // Required to make command blocks destroyable
         PlayerPermission playerPermission = opPermissionLevel >= 2 ? PlayerPermission.OPERATOR : PlayerPermission.MEMBER;
 

@@ -1,7 +1,7 @@
 [versions]
 base-api = "1.0.3"
 bstats = "3.2.1"
-cumulus = "1.1.2"
+cumulus = "25087e0f"
 configurate = "4.2.0-GeyserMC-20251111.004649-11"
 configurate-core = "4.2.0-GeyserMC-20251111.004649-12"
 erosion = "1.1-20240528.041926-13"
@@ -67,7 +67,7 @@ runvelocityversion = "4.3.0"
 
 [libraries]
 base-api = { group = "org.geysermc.api", name = "base-api", version.ref = "base-api" }
-cumulus = { group = "org.geysermc.cumulus", name = "cumulus", version.ref = "cumulus" }
+cumulus = { group = "com.github.GeyserMC", name = "Cumulus", version.ref = "cumulus" }
 events = { group = "org.geysermc.event", name = "events", version.ref = "events" }
 
 erosion-bukkit-common = { group = "org.geysermc.erosion", name = "bukkit-common", version.ref = "erosion" }
