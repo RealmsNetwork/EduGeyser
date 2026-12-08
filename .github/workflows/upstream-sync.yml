@@ -32,16 +32,20 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/EduGeyser/EduGeyser.git
+          git remote add geyser https://github.com/GeyserMC/Geyser.git
+          git remote add edugeyser https://github.com/EduGeyser/EduGeyser.git
           git fetch origin master
-          git fetch upstream master
+          git fetch geyser master
+          git fetch edugeyser master
 
           git checkout -B automation/upstream-sync origin/master
-          if ! git merge --no-edit upstream/master; then
-            git merge --abort
-            echo "::error::Upstream changes conflict with RealmsNetwork customizations. No branch was pushed; resolve the conflict manually."
-            exit 1
-          fi
+          for remote_ref in edugeyser/master geyser/master; do
+            if ! git merge --no-edit "$remote_ref"; then
+              git merge --abort
+              echo "::error::Merging $remote_ref conflicts with existing fork changes. No branch was pushed; resolve the conflict manually."
+              exit 1
+            fi
+          done
 
           if [ "$(git rev-list --count origin/master..HEAD)" -eq 0 ]; then
             echo "Fork is already up to date."
@@ -57,9 +61,9 @@ jobs:
               --base master \
               --head automation/upstream-sync \
               --title "Sync EduGeyser upstream" \
-              --body "Automated sync from [EduGeyser/EduGeyser](https://github.com/EduGeyser/EduGeyser). Review the diff and CI before merging; RealmsNetwork-specific changes must be preserved."
+              --body "Automated sync from [EduGeyser/EduGeyser](https://github.com/EduGeyser/EduGeyser) and [GeyserMC/Geyser](https://github.com/GeyserMC/Geyser). Review the diff and CI before merging; Education Edition and RealmsNetwork-specific changes must be preserved."
           else
             gh pr edit "$pr_number" --repo "$GITHUB_REPOSITORY" \
               --title "Sync EduGeyser upstream" \
-              --body "Updated automated sync from [EduGeyser/EduGeyser](https://github.com/EduGeyser/EduGeyser). Review the diff and CI before merging; RealmsNetwork-specific changes must be preserved."
+              --body "Updated automated sync from [EduGeyser/EduGeyser](https://github.com/EduGeyser/EduGeyser) and [GeyserMC/Geyser](https://github.com/GeyserMC/Geyser). Review the diff and CI before merging; Education Edition and RealmsNetwork-specific changes must be preserved."
           fi
