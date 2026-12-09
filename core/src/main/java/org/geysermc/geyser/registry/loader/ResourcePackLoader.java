@@ -27,15 +27,20 @@ package org.geysermc.geyser.registry.loader;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.google.gson.JsonParseException;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.geysermc.geyser.GeyserImpl;
+import org.geysermc.geyser.api.biome.custom.CustomBiomeDefinition;
 import org.geysermc.geyser.api.event.lifecycle.GeyserLoadResourcePacksEvent;
 import org.geysermc.geyser.api.pack.PathPackCodec;
 import org.geysermc.geyser.api.pack.ResourcePack;
 import org.geysermc.geyser.api.pack.ResourcePackManifest;
 import org.geysermc.geyser.api.pack.UrlPackCodec;
+import org.geysermc.geyser.api.pack.option.PriorityOption;
+import org.geysermc.geyser.biome.custom.GeyserCustomBiomeDefinition;
 import org.geysermc.geyser.event.type.GeyserDefineResourcePacksEventImpl;
+import org.geysermc.geyser.pack.CustomBiomeResourcePackManager;
 import org.geysermc.geyser.pack.GeyserResourcePack;
 import org.geysermc.geyser.pack.GeyserResourcePackManifest;
 import org.geysermc.geyser.pack.ResourcePackHolder;
@@ -57,12 +62,15 @@ import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -126,6 +134,17 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
 
         GeyserDefineResourcePacksEventImpl defineEvent = new GeyserDefineResourcePacksEventImpl(packMap);
 
+        // The generated biome pack is registered below normal priority, so packs supplied
+        // by the operator override its assets
+        try {
+            Path biomeResourcePack = CustomBiomeResourcePackManager.createResourcePack();
+            if (biomeResourcePack != null) {
+                defineEvent.register(readPack(biomeResourcePack).build(), PriorityOption.LOW);
+            }
+        } catch (Exception e) {
+            GeyserImpl.getInstance().getLogger().error("Unable to register the custom biome resource pack!", e);
+        }
+
         for (Path path : event.resourcePacks()) {
             try {
                 defineEvent.register(readPack(path).build());
@@ -138,6 +157,22 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
         // Load all remote resource packs from the config before firing the new event
         loadRemotePacks(defineEvent);
         GeyserImpl.getInstance().eventBus().fire(defineEvent);
+
+        // Biome mappings can name a provided resource pack that styles their biomes; a
+        // pack_uuid typo would otherwise only show as unstyled biomes in game
+        Set<UUID> expectedBiomePacks = new HashSet<>();
+        for (CustomBiomeDefinition definition : Registries.CUSTOM_BIOMES.get().values()) {
+            if (definition instanceof GeyserCustomBiomeDefinition custom && custom.packUuid() != null) {
+                expectedBiomePacks.add(custom.packUuid());
+            }
+        }
+        if (!expectedBiomePacks.isEmpty()) {
+            defineEvent.resourcePacks().forEach(pack -> expectedBiomePacks.remove(pack.manifest().header().uuid()));
+            for (UUID uuid : expectedBiomePacks) {
+                GeyserImpl.getInstance().getLogger().warning(
+                    "Custom biome mappings expect resource pack " + uuid + ", but no pack with that UUID is registered");
+            }
+        }
 
         // After loading the new resource packs: let's clean up the old url packs
         cleanupRemotePacks();
@@ -190,6 +225,7 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
 
     private static ResourcePackManifest readManifest(Path path, String packLocation) throws IllegalArgumentException {
         AtomicReference<GeyserResourcePackManifest> manifestReference = new AtomicReference<>();
+        AtomicInteger manifestPriority = new AtomicInteger(Integer.MAX_VALUE);
 
         try (ZipFile zip = new ZipFile(path.toFile());
              Stream<? extends ZipEntry> stream = zip.stream()) {
@@ -201,14 +237,16 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
                             + ", " + name.length() + " characters long). This will cause problems on some Bedrock platforms." +
                             " Please rename it to be shorter, or reduce the amount of folders needed to get to the file.");
                 }
-                if (name.contains("manifest.json")) {
+                int priority = manifestPriority(name);
+                if (!x.isDirectory() && priority < manifestPriority.get()) {
                     try {
                         GeyserResourcePackManifest manifest = FileUtils.loadJson(zip.getInputStream(x), GeyserResourcePackManifest.class);
-                        if (manifest.header().uuid() != null) {
+                        if (manifest != null && manifest.header() != null && manifest.header().uuid() != null) {
                             manifestReference.set(manifest);
+                            manifestPriority.set(priority);
                         }
-                    } catch (IOException e) {
-                        e.printStackTrace();
+                    } catch (IOException | IllegalStateException | JsonParseException e) {
+                        // A malformed or unrelated metadata file is not a valid resource pack manifest.
                     }
                 }
             });
@@ -222,6 +260,23 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
         } catch (Exception e) {
             throw new IllegalArgumentException(GeyserLocale.getLocaleStringLog("geyser.resource_pack.broken", packLocation), e);
         }
+    }
+
+    static boolean isManifestFile(String name) {
+        return name.equals("manifest.json") || name.equals("pack_manifest.json")
+            || name.endsWith("/manifest.json") || name.endsWith("/pack_manifest.json");
+    }
+
+    static int manifestPriority(String name) {
+        if (!isManifestFile(name)) {
+            return Integer.MAX_VALUE;
+        }
+        int depth = (int) name.chars().filter(character -> character == '/').count();
+        String fileName = name.substring(name.lastIndexOf('/') + 1);
+        if (depth == 0) {
+            return fileName.equals("manifest.json") ? 0 : 1;
+        }
+        return 2 + depth * 2 + (fileName.equals("manifest.json") ? 0 : 1);
     }
 
     private void loadRemotePacks(GeyserDefineResourcePacksEventImpl event) {
@@ -292,7 +347,7 @@ public class ResourcePackLoader implements RegistryLoader<Path, Map<UUID, Resour
 
             try {
                 try (ZipFile zip = new ZipFile(path.toFile())) {
-                    if (zip.stream().noneMatch(x -> x.getName().contains("manifest.json"))) {
+                    if (zip.stream().noneMatch(x -> isManifestFile(x.getName()))) {
                         throw new IllegalArgumentException("The pack at the url " + url + " does not contain a manifest file!");
                     }
 

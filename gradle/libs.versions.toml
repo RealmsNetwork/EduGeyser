@@ -1,7 +1,7 @@
 [versions]
 base-api = "1.0.3"
 bstats = "3.2.1"
-cumulus = "1.1.2"
+cumulus = "25087e0f"
 configurate = "4.2.0-GeyserMC-20251111.004649-11"
 configurate-core = "4.2.0-GeyserMC-20251111.004649-12"
 erosion = "1.1-20240528.041926-13"
@@ -13,9 +13,9 @@ guava = "33.7.2-jre"
 gson = "2.14.0"
 gson-runtime = "2.14.0"
 websocket = "1.6.0"
-protocol-connection = "e8485f50"
-protocol-common = "e8485f50"
-protocol-codec = "e8485f50"
+protocol-connection = "af398fe0"
+protocol-common = "af398fe0"
+protocol-codec = "af398fe0"
 # NetworkM releases all its modules under one version
 networkm = "2.0.0"
 webrtc-java = "1.0.1-sm.1"
@@ -32,7 +32,7 @@ jline = "4.4.8"
 terminalconsoleappender = "1.3.0"
 folia = "26.1.2.build.8-stable"
 viaversion = "5.12.1"
-adapters = "1.17-SNAPSHOT"
+adapters = "1.18-SNAPSHOT"
 cloud = "2.1.0"
 cloud-minecraft = "2.0.1"
 cloud-minecraft-modded = "2.1.0"
@@ -67,7 +67,7 @@ runvelocityversion = "4.3.0"
 
 [libraries]
 base-api = { group = "org.geysermc.api", name = "base-api", version.ref = "base-api" }
-cumulus = { group = "org.geysermc.cumulus", name = "cumulus", version.ref = "cumulus" }
+cumulus = { group = "com.github.GeyserMC", name = "Cumulus", version.ref = "cumulus" }
 events = { group = "org.geysermc.event", name = "events", version.ref = "events" }
 
 erosion-bukkit-common = { group = "org.geysermc.erosion", name = "bukkit-common", version.ref = "erosion" }
@@ -164,9 +164,9 @@ viaproxy = { group = "net.raphimc", name = "ViaProxy", version.ref = "viaproxy" 
 viaversion = { group = "com.viaversion", name = "viaversion", version.ref = "viaversion" }
 websocket = { group = "org.java-websocket", name = "Java-WebSocket", version.ref = "websocket" }
 
-protocol-common = { group = "com.github.EduGeyser.education-edition-support", name = "common", version.ref = "protocol-common" }
-protocol-codec = { group = "com.github.EduGeyser.education-edition-support", name = "bedrock-codec", version.ref = "protocol-codec" }
-protocol-connection = { group = "com.github.EduGeyser.education-edition-support", name = "bedrock-connection", version.ref = "protocol-connection" }
+protocol-common = { group = "com.github.RealmsNetwork.education-edition-support", name = "common", version.ref = "protocol-common" }
+protocol-codec = { group = "com.github.RealmsNetwork.education-edition-support", name = "bedrock-codec", version.ref = "protocol-codec" }
+protocol-connection = { group = "com.github.RealmsNetwork.education-edition-support", name = "bedrock-connection", version.ref = "protocol-connection" }
 
 math = { group = "org.cloudburstmc.math", name = "immutable", version = "2.0" }
 

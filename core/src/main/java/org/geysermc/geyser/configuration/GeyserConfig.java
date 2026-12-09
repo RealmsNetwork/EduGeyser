@@ -176,6 +176,35 @@ public interface GeyserConfig {
 
         void stunDiscovery(boolean stunDiscovery);
 
+        @Comment("""
+            Finds this server's public IPv4 address over HTTPS when STUN discovery is disabled and no advertised
+            address is configured. Use this on hosts whose firewall blocks the UDP replies STUN needs. It does not
+            apply behind PROXY protocol relays; configure the public relay address with "advertise-addresses" instead.
+            The result is cached for six hours in the nethernet folder.
+            """)
+        @DefaultBoolean(false)
+        boolean ipDiscovery();
+
+        void ipDiscovery(boolean ipDiscovery);
+
+        @Comment("Local Bedrock LAN discovery. When enabled, listens on UDP 7551 and advertises this server to LAN clients.")
+        LanDiscoveryConfig lanDiscovery();
+
+        @ConfigSerializable
+        interface LanDiscoveryConfig {
+            @Comment("Enable local LAN discovery. Login still requires a signed identity and the advertised endpoint nonce.")
+            @DefaultBoolean(false)
+            boolean enabled();
+
+            void enabled(boolean enabled);
+
+            @Comment("Local address to bind the LAN discovery listener to.")
+            @DefaultString("0.0.0.0")
+            String address();
+
+            void address(String address);
+        }
+
         @Comment("Settings for built-in signaling, the HTTP signaling this server runs itself. Only used in the \"builtin\" and \"hybrid\" modes.")
         BuiltinConfig builtin();
 
@@ -483,7 +512,7 @@ public interface GeyserConfig {
             Whether to add any items and blocks which normally does not exist in Bedrock Edition.
             This should only need to be disabled if using a proxy that does not use the "transfer packet" style of server switching.
             If this is disabled, furnace minecart items will be mapped to hopper minecart items.
-            Geyser's block, item, and skull mappings systems will also be disabled.
+            Geyser's biome, block, item, and skull mappings systems will also be disabled.
             This option requires a restart of Geyser in order to change its setting.""")
         @DefaultBoolean(true)
         boolean enableCustomContent();
@@ -702,10 +731,26 @@ public interface GeyserConfig {
         boolean addTeamSuggestions();
 
         @Comment("""
+            How many milliseconds Geyser waits between two command suggestion requests it sends to the Java server for a Bedrock player.
+            Lower values fill in the suggestions faster after joining, but Paper kicks players who send too many of these requests
+            in a short time (see spam-limiter in paper-global.yml), so very low values can kick players on servers with many commands.""")
+        @DefaultNumeric(25)
+        @NumericRange(from = 1, to = 1000)
+        int commandSuggestionRequestInterval();
+
+        @Comment("""
             A list of remote resource pack urls to send to the Bedrock client for downloading.
             The Bedrock client is very picky about how these are delivered - please see our wiki page for further info: https://geysermc.org/wiki/geyser/packs/
             """)
         default List<String> resourcePackUrls() {
+            return Collections.emptyList();
+        }
+
+        @Comment("""
+            A list of remote custom mappings file urls, read alongside the files in the custom_mappings folder.
+            They are downloaded on startup only. If a download fails, the last downloaded copy is used.
+            """)
+        default List<String> customMappingsUrls() {
             return Collections.emptyList();
         }
 

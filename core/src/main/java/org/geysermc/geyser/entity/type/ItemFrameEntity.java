@@ -26,6 +26,7 @@
 package org.geysermc.geyser.entity.type;
 
 import lombok.Getter;
+import net.kyori.adventure.text.Component;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtMapBuilder;
@@ -34,8 +35,10 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.BlockEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
 import org.geysermc.geyser.entity.spawn.EntitySpawnContext;
+import org.geysermc.geyser.level.block.type.BlockState;
 import org.geysermc.geyser.session.GeyserSession;
 import org.geysermc.geyser.translator.item.ItemTranslator;
+import org.geysermc.geyser.translator.text.MessageTranslator;
 import org.geysermc.geyser.util.InteractionResult;
 import org.geysermc.geyser.util.InventoryUtils;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.EntityMetadata;
@@ -114,15 +117,19 @@ public class ItemFrameEntity extends HangingEntity {
             builder.putByte("Count", (byte) itemData.getCount());
             NbtMap itemDataTag = itemData.getTag();
             if (itemDataTag != null) {
-                // Remove custom name that Geyser sets for items due to translating non-"custom_name" components
-                String customName = ItemTranslator.getCustomName(session, heldItem.getDataComponentsPatch(),
-                    session.getItemMappings().getMapping(heldItem), 'f', true, false);
-                if (customName == null) {
-                    // No custom name found, must modify tag if custom name exists
-                    NbtMapBuilder copy = itemDataTag.toBuilder();
+                // Java labels a framed item only when it has a custom name, with its plain hover name:
+                // https://mcsrc.dev/2/26.3/net/minecraft/client/renderer/entity/ItemFrameRenderer#L108
+                Component label = ItemTranslator.getJavaCustomName(heldItem.getDataComponentsPatch());
+                NbtMapBuilder copy = itemDataTag.toBuilder();
+                if (label == null) {
                     copy.remove("display"); // Also removes lore, but, should not matter
-                    itemDataTag = copy.build();
+                } else {
+                    NbtMap display = itemDataTag.getCompound("display", NbtMap.EMPTY);
+                    copy.putCompound("display", display.toBuilder()
+                        .putString("Name", MessageTranslator.convertMessage(label, session.locale()))
+                        .build());
                 }
+                itemDataTag = copy.build();
 
                 builder.put("tag", itemDataTag);
             }
@@ -153,16 +160,12 @@ public class ItemFrameEntity extends HangingEntity {
 
     @Override
     public void despawnEntity() {
-        UpdateBlockPacket updateBlockPacket = new UpdateBlockPacket();
-        updateBlockPacket.setDataLayer(0);
-        updateBlockPacket.setBlockPosition(bedrockPosition);
-        updateBlockPacket.setDefinition(session.getBlockMappings().getBedrockAir()); //TODO maybe set this to the world block or another item frame?
-        updateBlockPacket.getFlags().add(UpdateBlockPacket.Flag.PRIORITY);
-        updateBlockPacket.getFlags().add(UpdateBlockPacket.Flag.NETWORK);
-        updateBlockPacket.getFlags().add(UpdateBlockPacket.Flag.NEIGHBORS);
-        session.sendUpstreamPacket(updateBlockPacket);
-
         session.getItemFrameCache().remove(bedrockPosition, this);
+
+        // Send whatever Java has in the cell: air when the frame stood alone, or the real block it
+        // was sharing the cell with
+        BlockState javaBlock = session.getGeyser().getWorldManager().blockAt(session, bedrockPosition);
+        javaBlock.block().updateBlock(session, javaBlock, bedrockPosition);
 
         valid = false;
     }
@@ -186,6 +189,19 @@ public class ItemFrameEntity extends HangingEntity {
      * Updates the item frame as a block
      */
     public void updateBlock(boolean force) {
+        updateBlock(session.getGeyser().getWorldManager().blockAt(session, bedrockPosition), force);
+    }
+
+    /**
+     * Updates the item frame as a block, when the caller already knows the authoritative Java
+     * block sharing this cell. A non-air block always wins over the frame; the frame is revealed
+     * again by {@link org.geysermc.geyser.util.ChunkUtils#updateBlockClientSide} once it breaks.
+     */
+    public void updateBlock(BlockState javaBlock, boolean force) {
+        if (!javaBlock.isAir()) {
+            // Leave 'changed' untouched so the pending update happens on reveal
+            return;
+        }
         if (!changed && !force) {
             // Don't send a block update packet - nothing changed
             return;

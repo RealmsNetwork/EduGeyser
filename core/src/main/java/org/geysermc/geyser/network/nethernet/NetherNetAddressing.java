@@ -33,15 +33,17 @@ import org.geysermc.geyser.GeyserLogger;
 import org.geysermc.geyser.configuration.GeyserConfig;
 
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
  * What the NetherNet endpoint tells joining players about its own addresses, read from
- * "advertise-addresses", "stun-discovery" and their system properties. NetworkM applies it to the
+ * "advertise-addresses", "stun-discovery", "ip-discovery" and their system properties. NetworkM applies it to the
  * answers of every join source. That matters most for joins over Xbox signaling (join codes,
  * connection IDs and friend list joins): they come with no Host header, so behind a router or in a
  * container only an advertised or a discovered address gives those players a public candidate.
@@ -63,6 +65,7 @@ record NetherNetAddressing(List<InetSocketAddress> advertised, List<InetSocketAd
     private static final String LOG_PREFIX = "[Nethernet] ";
     private static final String ADVERTISE_PROPERTY = "geyserAdvertiseAddresses";
     private static final String STUN_SERVERS_PROPERTY = "geyserStunServers";
+    private static final String DISCOVERY_METHOD_PROPERTY = "geyserDiscoveryMethod";
 
     /**
      * Reads and checks the settings before the endpoint binds, so a mistake stops the start with a
@@ -70,20 +73,20 @@ record NetherNetAddressing(List<InetSocketAddress> advertised, List<InetSocketAd
      * configured list when it names any address; -DgeyserStunServers (comma separated
      * {@code stun:host[:port]} URLs) replaces {@link #DEFAULT_STUN_SERVERS}, and empty asks none.
      * <p>
-     * Discovery runs only with "stun-discovery" on, no advertised address and no PROXY protocol
-     * relays in front of the ICE port: an advertised address already says what STUN would find,
-     * and behind relays STUN would find this host, which players cannot reach. NetworkM refuses
-     * either combination at bind.
+     * STUN or IP discovery runs only without advertised addresses or PROXY protocol relays in
+     * front of the ICE port: an advertised address already says what discovery would find, and
+     * behind relays discovery would find this host, which players cannot reach.
      *
      * @param config       the signaling settings
      * @param mediaRelayed whether PROXY protocol relays front the ICE port
      * @param properties   looks up a system property, null when it is not set
      * @param logger       where overrides and ignored settings are reported
+     * @param cacheFile    where a discovered public IPv4 address is cached
      * @return the addressing to bind with
      * @throws IllegalArgumentException if an entry is invalid or there are too many
      */
     static NetherNetAddressing read(GeyserConfig.SignalingConfig config, boolean mediaRelayed,
-                                    UnaryOperator<String> properties, GeyserLogger logger) {
+                                    UnaryOperator<String> properties, GeyserLogger logger, Path cacheFile) {
         String source = "\"advertise-addresses\"";
         List<String> entries = entries(config.advertiseAddresses().stream());
         String property = properties.apply(ADVERTISE_PROPERTY);
@@ -95,6 +98,46 @@ record NetherNetAddressing(List<InetSocketAddress> advertised, List<InetSocketAd
                 source = "-D" + ADVERTISE_PROPERTY;
             }
         }
+        boolean stunDiscovery = config.stunDiscovery();
+        boolean ipDiscovery = config.ipDiscovery();
+        String methodProperty = properties.apply(DISCOVERY_METHOD_PROPERTY);
+        if (methodProperty != null && !methodProperty.isBlank()) {
+            switch (methodProperty.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "default" -> logger.info(LOG_PREFIX + "Discovery method set to default; using config.yml");
+                case "ip", "ip-discovery" -> {
+                    stunDiscovery = false;
+                    ipDiscovery = true;
+                    logger.info(LOG_PREFIX + "Discovery method set to IP discovery");
+                }
+                case "stun", "stun-discovery" -> {
+                    stunDiscovery = true;
+                    ipDiscovery = false;
+                    logger.info(LOG_PREFIX + "Discovery method set to STUN");
+                }
+                default -> throw new IllegalArgumentException("Invalid -D" + DISCOVERY_METHOD_PROPERTY
+                        + " value: expected default, ip or stun");
+            }
+        }
+
+        if (mediaRelayed && ipDiscovery && entries.isEmpty()) {
+            logger.warning(LOG_PREFIX + "IP discovery is disabled behind PROXY protocol relays; configure the public relay address in \"advertise-addresses\"");
+            ipDiscovery = false;
+        }
+        if (ipDiscovery && stunDiscovery) {
+            logger.warning(LOG_PREFIX + "\"ip-discovery\" is ignored while \"stun-discovery\" is enabled");
+            ipDiscovery = false;
+        }
+        if (entries.isEmpty() && !stunDiscovery && ipDiscovery) {
+            Optional<String> publicIp = PublicIpDiscovery.discover(logger, cacheFile);
+            if (publicIp.isPresent()) {
+                entries = List.of(publicIp.get());
+                source = "ip-discovery";
+                logger.info(LOG_PREFIX + "IP discovery will advertise " + publicIp.get());
+            } else {
+                logger.warning(LOG_PREFIX + "IP discovery could not find a public IPv4 address; local addresses will be advertised instead. Set \"advertise-addresses\" if players cannot connect.");
+            }
+        }
+
         List<InetSocketAddress> advertised;
         try {
             advertised = AdvertisedAddresses.parse(entries, 0);
@@ -106,11 +149,11 @@ record NetherNetAddressing(List<InetSocketAddress> advertised, List<InetSocketAd
                     + AdvertisedAddresses.MAX_ENDPOINTS + " are allowed");
         }
 
-        boolean discovery = config.stunDiscovery() && advertised.isEmpty() && !mediaRelayed;
+        boolean discovery = stunDiscovery && advertised.isEmpty() && !mediaRelayed;
         String stunProperty = properties.apply(STUN_SERVERS_PROPERTY);
         if (!discovery && stunProperty != null) {
             logger.warning(LOG_PREFIX + "-D" + STUN_SERVERS_PROPERTY + " is ignored, as "
-                    + (!config.stunDiscovery() ? "\"stun-discovery\" is off"
+                    + (!stunDiscovery ? "\"stun-discovery\" is off"
                     : !advertised.isEmpty() ? source + " is set"
                     : "PROXY protocol relays front the ICE port"));
         }

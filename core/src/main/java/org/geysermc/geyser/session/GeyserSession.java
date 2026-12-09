@@ -146,8 +146,10 @@ import org.geysermc.geyser.entity.vehicle.ClientVehicle;
 import org.geysermc.geyser.erosion.AbstractGeyserboundPacketHandler;
 import org.geysermc.geyser.erosion.ErosionCancellationException;
 import org.geysermc.geyser.erosion.GeyserboundHandshakePacketHandler;
+import org.geysermc.geyser.event.type.SessionDefineCameraPresetsEventImpl;
 import org.geysermc.geyser.event.type.SessionDisconnectEventImpl;
 import org.geysermc.geyser.impl.camera.CameraDefinitions;
+import org.geysermc.geyser.impl.camera.CameraPresetRegistry;
 import org.geysermc.geyser.impl.camera.GeyserCameraData;
 import org.geysermc.geyser.input.InputLocksFlag;
 import org.geysermc.geyser.inventory.GeyserItemStack;
@@ -180,6 +182,7 @@ import org.geysermc.geyser.session.cache.BookEditCache;
 import org.geysermc.geyser.session.cache.BundleCache;
 import org.geysermc.geyser.session.cache.ChunkCache;
 import org.geysermc.geyser.session.cache.ComponentCache;
+import org.geysermc.geyser.session.cache.CustomBiomeCache;
 import org.geysermc.geyser.session.cache.EntityCache;
 import org.geysermc.geyser.session.cache.EntityEffectCache;
 import org.geysermc.geyser.session.cache.FormCache;
@@ -187,6 +190,7 @@ import org.geysermc.geyser.session.cache.InputCache;
 import org.geysermc.geyser.session.cache.LodestoneCache;
 import org.geysermc.geyser.session.cache.PistonCache;
 import org.geysermc.geyser.session.cache.PreferencesCache;
+import org.geysermc.geyser.session.cache.ServerSuggestionCache;
 import org.geysermc.geyser.session.cache.SkullCache;
 import org.geysermc.geyser.session.cache.StructureBlockCache;
 import org.geysermc.geyser.session.cache.TeleportCache;
@@ -306,6 +310,7 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
     private final BookEditCache bookEditCache;
     private final BundleCache bundleCache;
     private final ChunkCache chunkCache;
+    private final CustomBiomeCache customBiomeCache;
     private final EntityCache entityCache;
     private final EntityEffectCache effectCache;
     private final FormCache formCache;
@@ -319,6 +324,7 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
     private final ComponentCache componentCache;
     private final SkullCache skullCache;
     private final StructureBlockCache structureBlockCache;
+    private final ServerSuggestionCache serverSuggestionCache;
     private final WaypointCache waypointCache;
     private final WorldCache worldCache;
 
@@ -923,8 +929,9 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         this.bookEditCache = new BookEditCache(this);
         this.bundleCache = new BundleCache(this);
         this.chunkCache = new ChunkCache(this);
+        this.customBiomeCache = new CustomBiomeCache(this);
         this.entityCache = new EntityCache(this);
-        this.effectCache = new EntityEffectCache();
+        this.effectCache = new EntityEffectCache(this);
         this.formCache = new FormCache(this);
         this.inputCache = new InputCache(this);
         this.lodestoneCache = new LodestoneCache();
@@ -934,6 +941,7 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         this.componentCache = new ComponentCache(this.javaRegistries);
         this.skullCache = new SkullCache(this);
         this.structureBlockCache = new StructureBlockCache();
+        this.serverSuggestionCache = new ServerSuggestionCache(this, geyser.config().advanced().commandSuggestionRequestInterval());
         this.waypointCache = new WaypointCache(this);
         this.worldCache = new WorldCache(this);
         this.cameraData = new GeyserCameraData(this);
@@ -1017,16 +1025,24 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
      */
     private void sendRegistryDefinitions() {
         BiomeDefinitionListPacket biomeDefinitionListPacket = new BiomeDefinitionListPacket();
-        biomeDefinitionListPacket.setBiomes(Registries.BIOMES.get());
+        biomeDefinitionListPacket.setBiomes(customBiomeCache.loginDefinitions());
         upstream.sendPacket(biomeDefinitionListPacket);
 
         AvailableEntityIdentifiersPacket entityPacket = new AvailableEntityIdentifiersPacket();
         entityPacket.setIdentifiers(Registries.BEDROCK_ENTITY_IDENTIFIERS.get());
         upstream.sendPacket(entityPacket);
 
+        SessionDefineCameraPresetsEventImpl cameraPresetsEvent = new SessionDefineCameraPresetsEventImpl(this);
+        geyser.eventBus().fire(cameraPresetsEvent);
+        cameraPresetsEvent.close();
+        CameraPresetRegistry cameraPresets = CameraPresetRegistry.create(cameraPresetsEvent.registeredPresets());
+        this.upstream.getCodecHelper().setCameraPresetDefinitions(cameraPresets.definitions());
+
         CameraPresetsPacket cameraPresetsPacket = new CameraPresetsPacket();
-        cameraPresetsPacket.getPresets().addAll(CameraDefinitions.CAMERA_PRESETS);
+        cameraPresetsPacket.getPresets().addAll(cameraPresets.bedrockPresets());
         upstream.sendPacket(cameraPresetsPacket);
+        // Only now, so a camera call from another thread cannot use a preset the client does not have yet
+        this.cameraData.setPresets(cameraPresets, cameraPresetsEvent.registeredAnimations());
 
         CreativeContentPacket creativePacket = new CreativeContentPacket();
         creativePacket.getContents().addAll(this.itemMappings.getCreativeItems());
@@ -2040,22 +2056,6 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         return true;
     }
 
-    /**
-     * @deprecated since Cumulus version 1.1, and will be removed when Cumulus 2.0 releases. Please use the new forms instead.
-     */
-    @Deprecated
-    public void sendForm(org.geysermc.cumulus.Form<?> form) {
-        sendForm(form.newForm());
-    }
-
-    /**
-     * @deprecated since Cumulus version 1.1, and will be removed when Cumulus 2.0 releases. Please use the new forms instead.
-     */
-    @Deprecated
-    public void sendForm(org.geysermc.cumulus.util.FormBuilder<?, ?> formBuilder) {
-        sendForm(formBuilder.build());
-    }
-
     private void startGame() {
         this.upstream.getCodecHelper().setItemDefinitions(this.itemMappings);
         this.upstream.getCodecHelper().setBlockDefinitions(this.blockMappings);
@@ -2413,6 +2413,10 @@ public class GeyserSession implements GeyserConnection, GeyserCommandSource, Jav
         // This allows mobile players access to a GUI for doing commands. The commands there do not change above OPERATOR
         // and all commands there are accessible with OP permission level 2
         CommandPermission commandPermission = opPermissionLevel >= 2 ? CommandPermission.GAME_DIRECTORS : CommandPermission.ANY;
+        // GAME_DIRECTORS opens NPC dialogues in edit mode instead of allowing button interaction.
+        if (getFormCache().hasNpcFormOpen()) {
+            commandPermission = CommandPermission.ANY;
+        }
         // Required to make command blocks destroyable
         PlayerPermission playerPermission = opPermissionLevel >= 2 ? PlayerPermission.OPERATOR : PlayerPermission.MEMBER;
 

@@ -70,7 +70,62 @@ import java.util.function.Supplier;
 
 @Data
 public class GeyserItemStack {
-    public static final GeyserItemStack EMPTY = new GeyserItemStack(null, Items.AIR_ID, 0, null); // session can be null because air is a vanilla item
+    /**
+     * Shared by every session, so it must never change. Changes made to it are dropped.
+     */
+    public static final GeyserItemStack EMPTY = new GeyserItemStack(null, Items.AIR_ID, 0, null) { // session can be null because air is a vanilla item
+        @Override
+        public @NonNull DataComponents getOrCreateComponents() {
+            dropChange();
+            return new DataComponents(new HashMap<>());
+        }
+
+        @Override
+        public void setAmount(int amount) {
+            dropChange();
+        }
+
+        @Override
+        public int add(int add) {
+            if (add <= 0) {
+                return 0;
+            }
+            dropChange();
+            return 0;
+        }
+
+        @Override
+        public int sub(int sub) {
+            if (sub <= 0) {
+                return 0;
+            }
+            dropChange();
+            return 0;
+        }
+
+        @Override
+        public void setComponents(DataComponents components) {
+            dropChange();
+        }
+
+        @Override
+        public void setNetId(int netId) {
+            dropChange();
+        }
+
+        @Override
+        public void setBundleData(BundleCache.BundleData bundleData) {
+            dropChange();
+        }
+
+        private void dropChange() {
+            GeyserImpl geyser = GeyserImpl.getInstance();
+            if (geyser != null && geyser.getLogger().isDebug()) {
+                geyser.getLogger().debug("Ignoring a change to GeyserItemStack.EMPTY");
+                Thread.dumpStack();
+            }
+        }
+    };
 
     private final ResolvableComponentGetter resolvableComponentGetter;
     private final int javaId;
@@ -160,6 +215,10 @@ public class GeyserItemStack {
 
     public int getAmount() {
         return isEmpty() ? 0 : amount;
+    }
+
+    public int maxStackSize() {
+        return Math.max(1, getComponentElseGet(DataComponentTypes.MAX_STACK_SIZE, asItem()::defaultMaxStackSize));
     }
 
     public boolean is(Item item) {
@@ -265,12 +324,25 @@ public class GeyserItemStack {
         }
     }
 
-    public void add(int add) {
-        amount += add;
+    /**
+     * Gets the maximum amount that can be added to this stack without exceeding the max stack size
+     *
+     * @return the difference between the max stack size and the current amount
+     */
+    public int remainingSpace() {
+        return Math.max(maxStackSize() - amount, 0);
     }
 
-    public void sub(int sub) {
+    public int add(int add) {
+        add = Math.max(0, Math.min(add, remainingSpace()));
+        amount += add;
+        return add;
+    }
+
+    public int sub(int sub) {
+        sub = Math.max(0, Math.min(sub, amount));
         amount -= sub;
+        return sub;
     }
 
     public ItemStack getItemStack() {
@@ -320,6 +392,11 @@ public class GeyserItemStack {
             return new ItemSlotDisplay(itemStack.getId());
         }
         return new ItemStackSlotDisplay(itemStack);
+    }
+
+    public boolean hasChargedProjectiles() {
+        List<ItemStack> chargedProjectiles = getComponent(DataComponentTypes.CHARGED_PROJECTILES);
+        return (chargedProjectiles != null) && !chargedProjectiles.isEmpty();
     }
 
     public int getMaxStackSize() {

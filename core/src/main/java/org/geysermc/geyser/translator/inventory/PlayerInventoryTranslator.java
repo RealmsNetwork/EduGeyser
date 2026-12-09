@@ -263,6 +263,8 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
 
         PlayerInventory playerInv = session.getPlayerInventory();
         IntSet affectedSlots = new IntOpenHashSet();
+
+        actionLoop:
         for (ItemStackRequestAction action : request.getActions()) {
             switch (action.getType()) {
                 case TAKE, PLACE -> {
@@ -296,44 +298,64 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
                         FakeHeadProvider.restoreOriginalSkin(session, session.getPlayerEntity());
                     }
 
-                    int transferAmount = transferAction.getCount();
+                    int requestedAmount = transferAction.getCount();
+                    if (requestedAmount <= 0) {
+                        return rejectRequest(request);
+                    }
+                    int transferAmount = requestedAmount;
                     if (isCursor(transferAction.getDestination())) {
                         GeyserItemStack sourceItem = inventory.getItem(sourceSlot);
+                        transferAmount = Math.min(transferAmount, Math.min(sourceItem.getAmount(), sourceItem.maxStackSize()));
                         if (playerInv.getCursor().isEmpty()) {
-                            playerInv.setCursor(sourceItem.copy(0), session);
+                            // Bypass the normal cursor stack limit, but never copy more than the source contains.
+                            playerInv.setCursor(sourceItem.copy(transferAmount), session);
+                            if (transferAmount > 0) {
+                                sourceItem.sub(transferAmount);
+                            }
                         } else if (!InventoryUtils.canStack(sourceItem, playerInv.getCursor())) {
                             return rejectRequest(request);
+                        } else {
+                            transferAmount = playerInv.getCursor().add(transferAmount);
+                            sourceItem.sub(transferAmount);
                         }
 
-                        playerInv.getCursor().add(transferAmount);
-                        sourceItem.sub(transferAmount);
-
-                        affectedSlots.add(sourceSlot);
+                        if (transferAmount > 0) {
+                            affectedSlots.add(sourceSlot);
+                        }
                     } else if (isCursor(transferAction.getSource())) {
                         GeyserItemStack sourceItem = playerInv.getCursor();
+                        transferAmount = Math.min(transferAmount, Math.min(sourceItem.getAmount(), sourceItem.maxStackSize()));
                         if (inventory.getItem(destSlot).isEmpty()) {
                             inventory.setItem(destSlot, sourceItem.copy(0), session);
                         } else if (!InventoryUtils.canStack(sourceItem, inventory.getItem(destSlot))) {
                             return rejectRequest(request);
                         }
 
-                        inventory.getItem(destSlot).add(transferAmount);
-                        sourceItem.sub(transferAmount);
-
-                        affectedSlots.add(destSlot);
+                        transferAmount = inventory.getItem(destSlot).add(transferAmount);
+                        if (transferAmount > 0) {
+                            sourceItem.sub(transferAmount);
+                            affectedSlots.add(destSlot);
+                        }
                     } else {
                         GeyserItemStack sourceItem = inventory.getItem(sourceSlot);
+                        transferAmount = Math.min(transferAmount, Math.min(sourceItem.getAmount(), sourceItem.maxStackSize()));
                         if (inventory.getItem(destSlot).isEmpty()) {
                             inventory.setItem(destSlot, sourceItem.copy(0), session);
                         } else if (!InventoryUtils.canStack(sourceItem, inventory.getItem(destSlot))) {
                             return rejectRequest(request);
                         }
 
-                        inventory.getItem(destSlot).add(transferAmount);
-                        sourceItem.sub(transferAmount);
+                        transferAmount = inventory.getItem(destSlot).add(transferAmount);
+                        if (transferAmount > 0) {
+                            sourceItem.sub(transferAmount);
+                            affectedSlots.add(sourceSlot);
+                            affectedSlots.add(destSlot);
+                        }
+                    }
 
-                        affectedSlots.add(sourceSlot);
-                        affectedSlots.add(destSlot);
+                    if (requestedAmount != transferAmount) {
+                        this.refreshPending = true; // Fixes visual bug with cursor and rejects stale or oversized transfers
+                        break actionLoop; // Inventory is not what client expects right now
                     }
                 }
                 case SWAP -> {
@@ -398,10 +420,16 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
                         return rejectRequest(request);
                     }
 
-                    ServerboundSetCreativeModeSlotPacket creativeDropPacket = new ServerboundSetCreativeModeSlotPacket((short)-1, sourceItem.getItemStack(dropAction.getCount()));
+                    int dropAmount = dropAction.getCount();
+                    if (dropAmount > sourceItem.maxStackSize()) {
+                        dropAmount = sourceItem.maxStackSize();
+                        sourceItem.setAmount(dropAmount);
+                    }
+
+                    ServerboundSetCreativeModeSlotPacket creativeDropPacket = new ServerboundSetCreativeModeSlotPacket((short)-1, sourceItem.getItemStack(dropAmount));
                     session.sendDownstreamGamePacket(creativeDropPacket);
 
-                    sourceItem.sub(dropAction.getCount());
+                    sourceItem.sub(dropAmount);
                 }
                 case DESTROY -> {
                     // Only called when a creative client wants to destroy an item... I think - Camotoy
@@ -441,10 +469,13 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
 
     @Override
     protected ItemStackResponse translateCreativeRequest(GeyserSession session, PlayerInventory inventory, ItemStackRequest request) {
-        ItemStack javaCreativeItem = null;
+        GeyserItemStack javaCreativeItem = null;
         boolean bundle = false;
         IntSet affectedSlots = new IntOpenHashSet();
         CraftState craftState = CraftState.START;
+        boolean firstTransfer = true;
+
+        actionLoop:
         for (ItemStackRequestAction action : request.getActions()) {
             switch (action.getType()) {
                 case CRAFT_CREATIVE: {
@@ -494,29 +525,53 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
                         return rejectRequest(request);
                     }
 
+                    int requestedAmount = transferAction.getCount();
+                    if (requestedAmount <= 0) {
+                        return rejectRequest(request);
+                    }
+                    int transferAmount = Math.min(requestedAmount, javaCreativeItem.maxStackSize());
                     if (isCursor(transferAction.getDestination())) {
                         if (session.getPlayerInventory().getCursor().isEmpty()) {
-                            GeyserItemStack newItemStack = GeyserItemStack.from(session, javaCreativeItem);
+                            GeyserItemStack newItemStack = javaCreativeItem.copy(transferAmount);
                             session.getBundleCache().initialize(newItemStack);
-                            newItemStack.setAmount(transferAction.getCount());
                             session.getPlayerInventory().setCursor(newItemStack, session);
                             bundle = newItemStack.getBundleData() != null;
                         } else {
-                            session.getPlayerInventory().getCursor().add(transferAction.getCount());
+                            if (!InventoryUtils.canStack(session.getPlayerInventory().getCursor(), javaCreativeItem)) {
+                                return rejectRequest(request);
+                            }
+                            transferAmount = session.getPlayerInventory().getCursor().add(transferAmount);
                         }
                         //cursor is always included in response
                     } else {
                         int destSlot = bedrockSlotToJava(transferAction.getDestination());
                         if (inventory.getItem(destSlot).isEmpty()) {
-                            GeyserItemStack newItemStack = GeyserItemStack.from(session, javaCreativeItem);
+                            GeyserItemStack newItemStack = javaCreativeItem.copy(transferAmount);
                             session.getBundleCache().initialize(newItemStack);
-                            newItemStack.setAmount(transferAction.getCount());
                             inventory.setItem(destSlot, newItemStack, session);
                             bundle = newItemStack.getBundleData() != null;
                         } else {
-                            inventory.getItem(destSlot).add(transferAction.getCount());
+                            if (!InventoryUtils.canStack(inventory.getItem(destSlot), javaCreativeItem)) {
+                                return rejectRequest(request);
+                            }
+                            // If the player is shift clicking an item with a stack size greater than java edition,
+                            // emulate the action ourselves instead.
+                            if (firstTransfer && inventory.getItem(destSlot).remainingSpace() < transferAmount) {
+                                GeyserItemStack newItemStack = javaCreativeItem.copy(javaCreativeItem.maxStackSize());
+                                emulateCreativeQuickMove(session, inventory, affectedSlots, newItemStack);
+                                this.refreshPending = true;
+                                break actionLoop; // Ignore the rest of the client's actions
+                            }
+
+                            transferAmount = inventory.getItem(destSlot).add(transferAmount);
                         }
                         affectedSlots.add(destSlot);
+                    }
+
+                    firstTransfer = false;
+                    if (transferAmount != requestedAmount) {
+                        this.refreshPending = true;
+                        break actionLoop;
                     }
                     break;
                 }
@@ -527,18 +582,12 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
                     }
 
                     DropAction dropAction = (DropAction) action;
-                    if (dropAction.getSource().getContainerName().getContainer() != ContainerSlotType.CREATED_OUTPUT || dropAction.getSource().getSlot() != 50) {
+                    if (dropAction.getCount() <= 0 || dropAction.getSource().getContainerName().getContainer() != ContainerSlotType.CREATED_OUTPUT || dropAction.getSource().getSlot() != 50) {
                         return rejectRequest(request);
                     }
 
-                    ItemStack dropStack;
-                    if (dropAction.getCount() == javaCreativeItem.getAmount()) {
-                        dropStack = javaCreativeItem;
-                    } else {
-                        // Specify custom count
-                        dropStack = new ItemStack(javaCreativeItem.getId(), dropAction.getCount(), javaCreativeItem.getDataComponentsPatch());
-                    }
-                    ServerboundSetCreativeModeSlotPacket creativeDropPacket = new ServerboundSetCreativeModeSlotPacket((short)-1, dropStack);
+                    ItemStack dropItem = javaCreativeItem.getItemStack(Math.min(dropAction.getCount(), javaCreativeItem.maxStackSize()));
+                    ServerboundSetCreativeModeSlotPacket creativeDropPacket = new ServerboundSetCreativeModeSlotPacket((short)-1, dropItem);
                     session.sendDownstreamGamePacket(creativeDropPacket);
                     break;
                 }
@@ -559,12 +608,45 @@ public class PlayerInventoryTranslator extends InventoryTranslator<PlayerInvento
         return bundle ? rejectRequest(request, false) : acceptRequest(request, makeContainerEntries(session, inventory, affectedSlots));
     }
 
-    private static void sendCreativeAction(GeyserSession session, Inventory inventory, int slot) {
+    private void sendCreativeAction(GeyserSession session, Inventory inventory, int slot) {
         GeyserItemStack item = inventory.getItem(slot);
+
+        // This does not match java client behaviour, but the java server will ignore creative actions with illegal stack sizes
+        if (item.getAmount() > item.maxStackSize()) {
+            item.setAmount(item.maxStackSize());
+            this.refreshPending = true;
+        }
+
         ItemStack itemStack = item.isEmpty() ? new ItemStack(-1, 0, null) : item.getItemStack();
 
         ServerboundSetCreativeModeSlotPacket creativePacket = new ServerboundSetCreativeModeSlotPacket((short)slot, itemStack);
         session.sendDownstreamGamePacket(creativePacket);
+    }
+
+    private static void emulateCreativeQuickMove(GeyserSession session, Inventory inventory, IntSet affectedSlots, GeyserItemStack creativeItem) {
+        int firstEmptySlot = -1; // Leftover stack is stored here
+
+        for (int i = 0; i < 36; i++) {
+            int slot = i < 9 ? i + 36 : i; // First iterate hotbar, then inventory
+            GeyserItemStack slotItem = inventory.getItem(slot);
+
+            if (firstEmptySlot == -1 && slotItem.isEmpty()) {
+                firstEmptySlot = slot;
+            }
+
+            if (InventoryUtils.canStack(slotItem, creativeItem) && slotItem.remainingSpace() > 0) {
+                creativeItem.sub(slotItem.add(creativeItem.getAmount())); // Transfer as much as possible without passing max stack size
+                affectedSlots.add(slot);
+                if (creativeItem.isEmpty()) {
+                    return;
+                }
+            }
+        }
+
+        if (firstEmptySlot != -1) {
+            inventory.setItem(firstEmptySlot, creativeItem, session);
+            affectedSlots.add(firstEmptySlot);
+        }
     }
 
     private static boolean isCraftingGrid(ItemStackRequestSlotData slotInfoData) {
