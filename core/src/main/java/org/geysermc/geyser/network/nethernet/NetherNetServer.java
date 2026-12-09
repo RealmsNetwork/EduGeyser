@@ -27,6 +27,10 @@ package org.geysermc.geyser.network.nethernet;
 
 import io.github.sendablemetatype.netty.channel.nethernet.NetherNetChannelFactory;
 import io.github.sendablemetatype.netty.channel.nethernet.NetherNetServerChannel;
+import io.github.sendablemetatype.netty.channel.nethernet.NetherNetConstants;
+import io.github.sendablemetatype.netty.channel.nethernet.signaling.NetherNetDiscoverySignaling;
+import io.github.sendablemetatype.netty.channel.nethernet.signaling.lan.LanAdvertisement;
+import io.github.sendablemetatype.netty.channel.nethernet.signaling.lan.LanServerData;
 import io.github.sendablemetatype.netty.channel.nethernet.NetherNetServerStatus;
 import io.github.sendablemetatype.netty.channel.nethernet.UnreadableRelaysException;
 import io.github.sendablemetatype.netty.channel.nethernet.config.NetherChannelOption;
@@ -84,7 +88,7 @@ import java.util.function.Function;
 
 /**
  * Nethernet (WebRTC) server: one NetherNet endpoint that takes joins from up to
- * three sources. Connections pipe directly into Geyser's session handling via
+ * four sources. Connections pipe directly into Geyser's session handling via
  * the Bedrock protocol pipeline. This is EduGeyser's only Bedrock transport.
  *
  * Xbox RPC signaling (Type 7, JSON-RPC: the messaging endpoint with PmsgId,
@@ -94,17 +98,17 @@ import java.util.function.Function;
  * direct connections and joins from the Education server list. Every
  * player's ICE traffic arrives on one UDP port, the NetherNet UDP port, for
  * joins from either source. Both ports are the Bedrock port unless
- * configured apart. LAN discovery stays off. The signaling mode decides
+ * configured apart. LAN discovery is opt-in and shares this endpoint's ICE port. The signaling mode decides
  * whether HTTP signaling runs ("builtin", "hybrid") and whether this server
  * registers with an NXS signaling service ("nxs", "hybrid"), whose players
  * arrive on the same UDP port; Xbox signaling runs in every mode. A mode is
  * never switched for another: HTTP signaling that cannot run on the Java
  * server's port is an error, not a reason to register with a service.
  *
- * The endpoint admits an offer only when it proves the client's key, attested
- * by Minecraft's issuer or not (Education's self signed tokens prove theirs
- * too), on both sources; the Login is then checked against that key in
- * LoginEncryptionUtils. One server identity signs every answer.
+ * HTTP and Xbox offers must prove the client's key. LAN discovery may admit an unasserted offer,
+ * but LoginEncryptionUtils then requires signed client data with the endpoint nonce and rejects
+ * replayed client JWTs. One server identity signs every answer; the LAN reply strips the identity
+ * attribute for Bedrock LAN compatibility.
  *
  * Behind proxies, HTTP signaling takes the player's address from the
  * proxies the config lists for it, and the ICE port from its PROXY protocol
@@ -123,6 +127,7 @@ public class NetherNetServer {
     private static final int SERVER_DATA_VERSION = 7;
     /** Vanilla generates the status nonce once per process start. */
     private static final String STATUS_NONCE = NetherNetServerStatus.randomNonce();
+    private static volatile String LAN_NONCE = NetherNetServerStatus.randomNonce();
     /**
      * The name the server identity carries as idp.domain. BDS uses "self" for
      * self issued server identities. Players pin only the identity's key, not
@@ -203,6 +208,7 @@ public class NetherNetServer {
     private volatile NetherNetServerChannel endpointChannel;
     private volatile NetherNetAddressing addressing;
     private volatile NetherNetXboxRpcSignaling xboxSignaling;
+    private volatile @Nullable UnsignedLanDiscoverySource lanDiscovery;
     private volatile NetherNetHttpSignaling httpSignaling;
     private volatile @Nullable NetherNetNxs nxs;
     private NetherNetCertificateManager certificateManager;
@@ -291,6 +297,9 @@ public class NetherNetServer {
         // starts only afterwards, since PlayFabTokenManager takes one
         // authentication at a time; its first attempt reuses this token.
         String mcToken = tokenManager.authenticate();
+        if (geyser.config().bedrock().signaling().lanDiscovery().enabled()) {
+            startLanDiscovery();
+        }
         if (!startXboxSignaling() || !endpointChannel.isOpen()) {
             // NetworkM closes the endpoint by itself, for example when an
             // advertised name does not resolve, and logs why
@@ -387,6 +396,10 @@ public class NetherNetServer {
     public boolean isSignalingAlive() {
         NetherNetXboxRpcSignaling xbox = xboxSignaling;
         return xbox != null && xbox.health().state() == SignalingState.CONNECTED;
+    }
+
+    public static String lanNonce() {
+        return LAN_NONCE;
     }
 
     public String getConnectionId() {
@@ -756,6 +769,55 @@ public class NetherNetServer {
      *
      * @return false when the endpoint closed itself meanwhile
      */
+    private void startLanDiscovery() {
+        // Rotate on every start so a nonce from a previous endpoint lifetime cannot be replayed.
+        LAN_NONCE = NetherNetServerStatus.randomNonce();
+        GeyserConfig.SignalingConfig.LanDiscoveryConfig config = geyser.config().bedrock().signaling().lanDiscovery();
+        try {
+            InetAddress bindAddress = InetAddress.getByName(config.address());
+            NetherNetDiscoverySignaling discovery = new NetherNetDiscoverySignaling(
+                    java.util.concurrent.ThreadLocalRandom.current().nextLong(),
+                    new InetSocketAddress(bindAddress, NetherNetConstants.DISCOVERY_PORT));
+            discovery.setAdvertiser(request -> {
+                try {
+                    GeyserPingInfo passthrough = pingResponder.asksPassthrough() ? pingSnapshots.latest(null) : null;
+                    var pong = pingResponder.pong(request.requester(), passthrough).pong();
+                    LanServerData.V7 serverData = new LanServerData.V7(
+                            pong.motd(),
+                            pong.protocolVersion(),
+                            pong.version(),
+                            pong.subMotd(),
+                            pong.playerCount(),
+                            pong.maximumPlayerCount(),
+                            gameTypeId(pong.gameType()),
+                            false,
+                            false,
+                            true,
+                            true,
+                            LAN_NONCE,
+                            NetherNetServerStatus.CONNECTION_LAN_WEBRTC_SIGNALING);
+                    return LanAdvertisement.advertiseToRequester(serverData);
+                } catch (Exception e) {
+                    logger.warning(LOG_PREFIX + "Could not build a LAN discovery advertisement: " + describe(e));
+                    return LanAdvertisement.decline();
+                }
+            });
+            discovery.addHealthListener(health -> {
+                if (health.state() == SignalingState.CLOSED && health.lastFailure() != null) {
+                    logger.warning(LOG_PREFIX + "LAN discovery stopped: " + describe(health.lastFailure()));
+                }
+            });
+
+            UnsignedLanDiscoverySource source = new UnsignedLanDiscoverySource(discovery);
+            lanDiscovery = source;
+            endpointChannel.addSource(source);
+            logger.info(LOG_PREFIX + "LAN discovery enabled on " + bindAddress.getHostAddress()
+                    + ":" + NetherNetConstants.DISCOVERY_PORT + " (UDP)");
+        } catch (Exception e) {
+            logger.warning(LOG_PREFIX + "LAN discovery could not start: " + describe(e));
+        }
+    }
+
     private boolean startXboxSignaling() {
         XboxSignalingTokens tokens = new XboxSignalingTokens(tokenManager);
         NetherNetXboxRpcSignaling xbox = new NetherNetXboxRpcSignaling(connectionId, tokens);
@@ -999,9 +1061,8 @@ public class NetherNetServer {
      * document, from the status {@link BedrockPingHandler} built: MOTD
      * passthrough, the ping event, and the fallbacks included.
      *
-     * Both auth bits are true because we accept Microsoft attested and self
-     * signed identities alike: the endpoint requires a proven client key, not
-     * an attested token.
+     * Both auth bits are true because we accept Microsoft-attested and self-signed
+     * identities alike; the LAN login path separately validates the signed client data and nonce.
      */
     private static NetherNetServerStatus serverStatus(BedrockPong pong) {
         return NetherNetServerStatus.builder()
@@ -1110,12 +1171,14 @@ public class NetherNetServer {
             playerChannels.close().awaitUninterruptibly(3, TimeUnit.SECONDS);
         }
 
-        // Closes both sources too
+        // Closes every attached signaling source too, including optional LAN discovery.
         if (endpointChannel != null) {
             endpointChannel.close().syncUninterruptibly();
             awaitTermination(endpointChannel);
             endpointChannel = null;
         }
+        lanDiscovery = null;
+        LanLoginPolicy.INSTANCE.clear();
         if (certificateManager != null) {
             certificateManager.close();
             certificateManager = null;

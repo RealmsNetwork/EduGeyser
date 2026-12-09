@@ -38,7 +38,7 @@ import java.net.InetSocketAddress;
 
 /**
  * Logs each NetherNet join at debug with the signaling it came over (Xbox RPC,
- * plain HTTP or HTTPS) and the proxy it came through, and failed TLS
+ * plain HTTP, HTTPS or LAN discovery) and the proxy it came through, and failed TLS
  * handshakes on HTTP signaling at info. Both honor log-player-ip-addresses.
  * HTTPS is the state of the TCP connection the offer came over: behind a
  * proxy that reads HTTP itself (X-Forwarded-For), that is the proxy's
@@ -53,7 +53,7 @@ final class NetherNetJoinLog {
         XBOX_RPC("Xbox RPC"),
         HTTP("plain HTTP"),
         HTTPS("HTTPS"),
-        /** A join source EduGeyser does not run, such as LAN. */
+        LAN("LAN discovery"),
         OTHER("another source");
 
         private final String label;
@@ -110,8 +110,11 @@ final class NetherNetJoinLog {
             // Only HTTP signaling sees what the client reached
             return addressed.tls() ? Signaling.HTTPS : Signaling.HTTP;
         }
-        // Xbox joins carry no address
-        return signaled.source() == AddressSource.UNKNOWN ? Signaling.XBOX_RPC : Signaling.OTHER;
+        return switch (signaled.source()) {
+            case UNKNOWN -> Signaling.XBOX_RPC;
+            case SIGNALING_LAN -> Signaling.LAN;
+            default -> Signaling.OTHER;
+        };
     }
 
     private String describe(InetSocketAddress address) {

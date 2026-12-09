@@ -187,6 +187,24 @@ public interface GeyserConfig {
 
         void ipDiscovery(boolean ipDiscovery);
 
+        @Comment("Local Bedrock LAN discovery. When enabled, listens on UDP 7551 and advertises this server to LAN clients.")
+        LanDiscoveryConfig lanDiscovery();
+
+        @ConfigSerializable
+        interface LanDiscoveryConfig {
+            @Comment("Enable local LAN discovery. Login still requires a signed identity and the advertised endpoint nonce.")
+            @DefaultBoolean(false)
+            boolean enabled();
+
+            void enabled(boolean enabled);
+
+            @Comment("Local address to bind the LAN discovery listener to.")
+            @DefaultString("0.0.0.0")
+            String address();
+
+            void address(String address);
+        }
+
         @Comment("Settings for built-in signaling, the HTTP signaling this server runs itself. Only used in the \"builtin\" and \"hybrid\" modes.")
         BuiltinConfig builtin();
 

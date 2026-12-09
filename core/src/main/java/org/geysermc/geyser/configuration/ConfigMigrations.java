@@ -316,6 +316,8 @@ public class ConfigMigrations {
                 .build())
             // Adds the opt-in public IPv4 lookup for hosts where STUN's UDP replies are blocked.
             .addVersion(13, ConfigurationTransformation.empty())
+            // Adds opt-in LAN discovery, disabled by default.
+            .addVersion(14, ConfigurationTransformation.empty())
         .build();
 
     /**

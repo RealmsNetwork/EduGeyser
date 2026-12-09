@@ -26,6 +26,8 @@
 package org.geysermc.geyser.util;
 
 import io.github.sendablemetatype.netty.channel.nethernet.nxs.admission.AdmissionPrincipal;
+import io.github.sendablemetatype.netty.channel.nethernet.NetherNetChildChannel;
+import io.github.sendablemetatype.netty.channel.nethernet.address.AddressSource;
 import io.github.sendablemetatype.netty.util.nethernet.TransportIdentityBinding;
 import io.netty.channel.Channel;
 import net.raphimc.minecraftauth.msa.model.MsaDeviceCode;
@@ -47,6 +49,8 @@ import org.geysermc.cumulus.response.result.FormResponseResult;
 import org.geysermc.cumulus.response.result.ValidFormResponseResult;
 import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.network.bedrock.CodecProcessor;
+import org.geysermc.geyser.network.nethernet.LanLoginPolicy;
+import org.geysermc.geyser.network.nethernet.NetherNetServer;
 import org.geysermc.geyser.network.bedrock.GameProtocol;
 import org.geysermc.geyser.session.GeyserSession;
 import org.geysermc.geyser.session.auth.AuthData;
@@ -113,10 +117,6 @@ public class LoginEncryptionUtils {
             // A proxy re-signs the login with its own key, so the key only lines up for a direct client;
             // a forwarded login spends the binding below, once its forwarded fields are accepted
             boolean forwarded = forwardedThroughProxy(session);
-            if (!forwarded && !transportAcceptsLoginKey(session, identityPublicKey)) {
-                return;
-            }
-
             byte[] clientDataPayload = EncryptionUtils.verifyClientData(jwt, identityPublicKey);
             if (clientDataPayload == null) {
                 throw new IllegalStateException("Client data isn't signed by the given chain data");
@@ -177,6 +177,11 @@ public class LoginEncryptionUtils {
                     return;
                 }
                 session.getUpstream().getSession().setCodec(educationCodec);
+            }
+
+            if (!forwarded && !transportAcceptsLoginKeyOrLan(session, identityPublicKey, result.signed(),
+                    isEducationClient, data.getNonce(), jwt)) {
+                return;
             }
 
             IdentityData extraData = result.identityClaims().extraData;
@@ -245,6 +250,7 @@ public class LoginEncryptionUtils {
     static boolean forwardedThroughProxy(GeyserSession session) {
         Channel channel = session.getUpstream().getSession().getPeer().getChannel();
         return session.getGeyser().config().advanced().bedrock().useWaterdogpeForwarding()
+                && !isLanSignaling(channel)
                 && channel.attr(AdmissionPrincipal.KEY).get() == null;
     }
 
@@ -253,11 +259,39 @@ public class LoginEncryptionUtils {
      * whose key exchange would bind the login to its key, never runs (DTLS secures NetherNet), so
      * without this a Login captured from another player could be replayed over a new connection.
      * Real clients sign the Login with the offer's key on every path, Education included (captured
-     * 2026-11-05). A connection whose offer proved no key passes; one that is not NetherNet is
-     * refused. Not used for a login WaterdogPE forwarded, see {@link #forwardedThroughProxy}.
+     * 2026-11-05). Unbound offers are refused here; the only exception is the explicit LAN policy
+     * in {@link #transportAcceptsLoginKeyOrLan}. Not used for a login WaterdogPE forwarded, see
+     * {@link #forwardedThroughProxy}.
      *
      * @return whether the login may go on; if not, the session is being disconnected
      */
+    private static boolean isLanSignaling(Channel channel) {
+        if (!(channel instanceof NetherNetChildChannel child)) {
+            return false;
+        }
+        var signaled = child.signaledAddress();
+        return signaled != null && signaled.source() == AddressSource.SIGNALING_LAN;
+    }
+
+    private static boolean transportAcceptsLoginKeyOrLan(GeyserSession session, PublicKey identityPublicKey,
+                                                          boolean signedChain, boolean validEducationClient,
+                                                          String nonce, String clientJwt) {
+        Channel channel = session.getUpstream().getSession().getPeer().getChannel();
+        if (channel instanceof NetherNetChildChannel) {
+            boolean lanSource = isLanSignaling(channel);
+            TransportIdentityBinding.State bindingState = TransportIdentityBinding.state(channel);
+            boolean nonceMatches = lanSource && (signedChain || validEducationClient)
+                    && NetherNetServer.lanNonce().equals(nonce);
+            if (LanLoginPolicy.INSTANCE.trusted(signedChain, validEducationClient, lanSource,
+                    bindingState, nonceMatches, clientJwt)) {
+                session.getGeyser().getLogger().debug("Accepted signed LAN login with endpoint nonce for "
+                        + session.bedrockUsername());
+                return true;
+            }
+        }
+        return transportAcceptsLoginKey(session, identityPublicKey);
+    }
+
     static boolean transportAcceptsLoginKey(GeyserSession session, PublicKey identityPublicKey) {
         Channel channel = session.getUpstream().getSession().getPeer().getChannel();
         return admitted(session, TransportIdentityBinding.verifyLogin(channel, identityPublicKey),
@@ -283,15 +317,19 @@ public class LoginEncryptionUtils {
 
     private static boolean admitted(GeyserSession session, TransportIdentityBinding.Result binding, String refusal) {
         return switch (binding) {
-            case ACCEPTED, UNBOUND -> true;
+            case ACCEPTED -> true;
+            case UNBOUND -> {
+                session.getGeyser().getLogger().debug("Login refused: NetherNet did not prove an identity key");
+                session.disconnect("This NetherNet connection did not prove an identity key.");
+                yield false;
+            }
             case MISMATCH, SPENT -> {
                 session.getGeyser().getLogger().debug("Login refused by the NetherNet transport (" + binding + ")");
                 session.disconnect(refusal);
                 yield false;
             }
-            // NetherNet is the only Bedrock transport, a proxy's connection included, and NetworkM
-            // counts a NetherNet connection that lacks a binding as UNBOUND. So this connection did
-            // not come through the NetherNet endpoint, and nothing ties the login to it.
+            // This connection did not come through the NetherNet endpoint, so nothing ties the
+            // login to it.
             case NOT_NETHERNET -> {
                 session.getGeyser().getLogger().warning("Refused a Bedrock login on a connection that is not NetherNet");
                 session.disconnect("disconnectionScreen.internalError.cantConnect");

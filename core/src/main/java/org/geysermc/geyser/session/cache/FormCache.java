@@ -45,7 +45,6 @@ import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.cumulus.form.impl.FormDefinitions;
 import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.entity.attribute.GeyserAttributeType;
-import org.geysermc.geyser.entity.type.Entity;
 import org.geysermc.geyser.entity.type.LivingEntity;
 import org.geysermc.geyser.session.GeyserSession;
 
@@ -150,8 +149,8 @@ public class FormCache {
             return;
         }
 
-        Entity entity = session.entities().byUuid(form.entityUUID());
-        if (!(entity instanceof LivingEntity)) {
+        var geyserEntity = session.entities().byUuid(form.entityUUID());
+        if (!(geyserEntity instanceof LivingEntity entity)) {
             rejectNpcForm(formId, form, "NPC form entity was not found or is not a living entity");
             return;
         }
